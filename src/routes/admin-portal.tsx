@@ -9,7 +9,7 @@ type Order = {
   product_name: string; product_type: string; amount: number | string;
   payment_method: string; note: string | null; status: string; created_at: string;
 };
-type UserProfile = { id: string; full_name: string; email: string; phone: string; country: string; created_at: string };
+type UserProfile = { id: string; full_name: string; email: string; phone: string; country: string; created_at: string; is_suspended?: boolean; referral_code?: string };\ntype ReferralRecord = { id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string; created_at: string; referrer_user_id: string; referred_user_id: string };
 type UserRole = { user_id: string; role: string };
 type BotRecord = { id: string; user_id: string; name: string; plan_id: string; symbol: string; strategy: string; status: string; mode: string; paper_balance: number | string; created_at: string };
 type TradeRecord = { id: string; user_id: string; bot_id: string; symbol: string; side: string; lot_size: number | string; entry_price: number | string; exit_price: number | string | null; pnl: number | string | null; status: string; opened_at: string; closed_at: string | null };
@@ -48,12 +48,12 @@ function AdminPortal() {
   const [products, setProducts] = useState<Product[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [userSearch, setUserSearch] = useState("");
-  const [recordSearch, setRecordSearch] = useState("");
+  const [recordSearch, setRecordSearch] = useState("");\n  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);\n  const [cashReward, setCashReward] = useState("10");\n  const [discountPercent, setDiscountPercent] = useState("10");
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
     setError("");
-    const [o, r, u, roleResult, b, t, p] = await Promise.all([
+    const [o, r, u, roleResult, b, t, p, referralResult, settingsResult] = await Promise.all([
       supabase.from("orders").select("id,user_name,user_email,product_name,product_type,amount,payment_method,note,status,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("account_requests").select("id,full_name,whatsapp_number,broker_name,trading_server,mt5_login_id,account_balance,status,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("profiles").select("id,full_name,email,phone,country,created_at").order("created_at", { ascending: false }).limit(500),
@@ -71,7 +71,7 @@ function AdminPortal() {
       setRoles((roleResult.data ?? []) as UserRole[]);
       setBots((b.data ?? []) as BotRecord[]);
       setTrades((t.data ?? []) as TradeRecord[]);
-      setProducts((p.data ?? []) as Product[]);
+      setProducts((p.data ?? []) as Product[]);\n      setReferrals((referralResult.data ?? []) as ReferralRecord[]);\n      if (settingsResult.data) { setCashReward(String(settingsResult.data.cash_reward)); setDiscountPercent(String(settingsResult.data.discount_percent)); }
     }
     setDataLoading(false);
   }, []);
@@ -104,7 +104,7 @@ function AdminPortal() {
     setBusyId(null);
   }
 
-  async function signOut() {
+  async function toggleSuspension(profile: UserProfile) {\n    if (roles.some((role) => role.user_id === profile.id && role.role === "admin")) { setError("Administrator accounts cannot be suspended here."); return; }\n    setBusyId(profile.id); setError(""); setNotice("");\n    const next = !profile.is_suspended;\n    const { error: updateError } = await (supabase as any).from("profiles").update({ is_suspended: next }).eq("id", profile.id);\n    if (updateError) setError(updateError.message);\n    else { setNotice(next ? "User suspended. They will be signed out when their session refreshes." : "User reactivated."); await loadData(); }\n    setBusyId(null);\n  }\n\n  async function saveReferralSettings() {\n    const cash = Number(cashReward); const discount = Number(discountPercent);\n    if (!Number.isFinite(cash) || cash < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) { setError("Enter a valid cash reward and a discount between 0 and 100%."); return; }\n    setBusy(true); setError(""); setNotice("");\n    const { error: updateError } = await (supabase as any).from("referral_settings").upsert({ id: true, cash_reward: cash, discount_percent: discount, updated_at: new Date().toISOString() });\n    if (updateError) setError(updateError.message); else setNotice("Referral reward settings saved.");\n    setBusy(false);\n  }\n\n  async function signOut() {
     await logout();
     setOrders([]); setRequests([]); setUsers([]); setRoles([]); setBots([]); setTrades([]); setProducts([]);
     navigate({ to: "/admin-portal" });
@@ -152,7 +152,7 @@ function AdminPortal() {
             {error && <div role="alert" className="mb-5 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
             {notice && <div role="status" className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">{notice}</div>}
             <nav aria-label="Admin sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <a href="#registered-users" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Users</a>
+              <a href="#registered-users" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Users</a>\n              <a href="#referral-program" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Referrals</a>
               <a href="#financial-overview" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Finance</a>
               <a href="#subscription-records" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Subscriptions</a>
               <a href="#bot-monitoring" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Bots & Trades</a>
@@ -168,10 +168,19 @@ function AdminPortal() {
               {filteredUsers.length === 0 ? <p className="text-sm text-slate-500">No matching user profiles found.</p> : <div className="space-y-3">{filteredUsers.map((u) => {
                 const admin = roles.some((role) => role.user_id === u.id && role.role === "admin");
                 return <article key={u.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{u.full_name || "Name not provided"}</p><p className="mt-1 text-sm text-cyan-200">{u.email || "No email"}</p><p className="mt-1 text-xs text-slate-400">Phone: {u.phone || "Not provided"} · Country: {u.country || "Not provided"}</p><p className="mt-1 text-xs text-slate-500">Joined: {new Date(u.created_at).toLocaleString()} · User ID: {u.id}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{admin ? "ADMIN" : "USER"}</span></div>
-                  <p className="mt-2 text-xs text-slate-400">Orders: {orders.filter((o) => o.user_email === u.email).length} · Bots: {bots.filter((bot) => bot.user_id === u.id).length} · Trades: {trades.filter((trade) => trade.user_id === u.id).length}</p>
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{u.full_name || "Name not provided"}</p><p className="mt-1 text-sm text-cyan-200">{u.email || "No email"}</p><p className="mt-1 text-xs text-slate-400">Phone: {u.phone || "Not provided"} · Country: {u.country || "Not provided"}</p><p className="mt-1 text-xs text-slate-500">Joined: {new Date(u.created_at).toLocaleString()} · User ID: {u.id}</p></div><div className="flex flex-wrap gap-2"><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{admin ? "ADMIN" : "USER"}</span><span className={`rounded-full px-3 py-1 text-xs font-bold ${u.is_suspended ? "bg-red-500/20 text-red-300" : "bg-emerald-500/15 text-emerald-300"}`}>{u.is_suspended ? "SUSPENDED" : "ACTIVE"}</span></div></div>
+                  <p className="mt-2 text-xs text-slate-400">Orders: {orders.filter((o) => o.user_email === u.email).length} · Bots: {bots.filter((bot) => bot.user_id === u.id).length} · Trades: {trades.filter((trade) => trade.user_id === u.id).length}</p><p className="mt-1 text-xs text-slate-400">Referral code: <span className="font-mono text-cyan-200">{u.referral_code || "Pending migration"}</span></p>{!admin && <button disabled={busyId === u.id} onClick={() => void toggleSuspension(u)} className={`mt-3 rounded-lg px-4 py-2 text-xs font-bold ${u.is_suspended ? "bg-emerald-600 text-white" : "border border-red-400/40 text-red-300"}`}>{busyId === u.id ? "Working…" : u.is_suspended ? "REACTIVATE USER" : "SUSPEND USER"}</button>}
                 </article>;
               })}</div>}
+            </section>
+            <section id="referral-program" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-xl font-bold">Referral program</h3><p className="mt-1 text-sm text-slate-400">Rewards are tracked against registered accounts. Admin can configure the cash reward and subscription discount.</p></div><span className="rounded-full bg-cyan-400/10 px-3 py-1 text-xs text-cyan-200">{referrals.length} referrals</span></div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm text-slate-300">Cash reward (USD)<input type="number" min="0" step="0.01" value={cashReward} onChange={(e) => setCashReward(e.target.value)} className="mt-2 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-white" /></label>
+                <label className="text-sm text-slate-300">Subscription discount (%)<input type="number" min="0" max="100" step="0.1" value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} className="mt-2 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-white" /></label>
+              </div>
+              <button onClick={() => void saveReferralSettings()} disabled={busy} className="mt-3 rounded-lg bg-cyan-400 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? "Saving…" : "Save reward settings"}</button>
+              <div className="mt-5 space-y-2">{referrals.length === 0 ? <p className="text-sm text-slate-500">No referral sign-ups recorded yet.</p> : referrals.map((ref) => { const from = users.find((u) => u.id === ref.referrer_user_id); const joined = users.find((u) => u.id === ref.referred_user_id); return <article key={ref.id} className="rounded-lg border border-white/10 bg-[#0b192b] p-3"><p className="font-semibold">{from?.full_name || from?.email || ref.referrer_user_id} referred {joined?.full_name || joined?.email || ref.referred_user_id}</p><p className="mt-1 text-xs text-slate-400">Code: {ref.referral_code} · Status: {ref.status} · Cash: ${Number(ref.cash_reward).toFixed(2)} · Discount: {ref.discount_percent}%</p><p className="mt-1 text-xs text-slate-500">Registered {new Date(ref.created_at).toLocaleString()}</p></article>; })}</div>
             </section>
             <section id="bot-monitoring" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trading bots</h3></div>
