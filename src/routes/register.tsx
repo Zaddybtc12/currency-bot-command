@@ -27,7 +27,7 @@ function Register() {
     setBusy(true);
     const { data, error } = await supabase.auth.signUp({
       email: f.email, password: f.password,
-      options: { emailRedirectTo: window.location.origin, data: { full_name: f.full_name, phone: f.phone, country: f.country } },
+      options: { emailRedirectTo: window.location.origin, data: { full_name: f.full_name, phone: f.phone, country: f.country, referral_code: (new URLSearchParams(window.location.search).get("ref") || "").trim().toUpperCase() } },
     });
     setBusy(false);
     if (error) return setErr(error.message);
