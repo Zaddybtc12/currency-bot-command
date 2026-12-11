@@ -55,7 +55,7 @@ function ManualPredictionPage() {
     setSaving(true);
     setError("");
     setNotice("");
-    const { error: insertError } = await supabase.from("predictions").insert({
+    const { error: insertError } = await supabase.from("predictions").upsert({
       news_event_id: form.eventId,
       pair: form.pair,
       bias: form.bias,
@@ -72,7 +72,7 @@ function ManualPredictionPage() {
       risk_analysis: form.risk.trim(),
       source: "manual",
       created_by: user.id,
-    });
+    }, { onConflict: "news_event_id,pair" });
     if (insertError) setError(insertError.message);
     else {
       setNotice("Manual prediction published.");
