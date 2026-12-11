@@ -34,6 +34,8 @@ function AdminPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,6 +121,11 @@ function AdminPage() {
 
   const pendingOrders = orders.filter((item) => item.status === "pending").length;
   const pendingRequests = requests.filter((item) => item.status === "pending").length;
+  const approvedOrders = orders.filter((item) => item.status === "approved");
+  const rejectedOrders = orders.filter((item) => item.status === "rejected");
+  const totalApproved = approvedOrders.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totalPending = orders.filter((item) => item.status === "pending").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const visibleOrders = orders.filter((item) => { const q = search.trim().toLowerCase(); return (statusFilter === "all" || item.status === statusFilter) && (!q || [item.user_name,item.user_email,item.product_name,item.product_id,item.payment_method,item.status,item.note,item.user_id].some((value) => String(value || "").toLowerCase().includes(q))); });
 
   return (
     <section className="space-y-6">
@@ -144,10 +151,11 @@ function AdminPage() {
 
       <div className="rounded-2xl glass p-5 sm:p-6">
         <h2 className="text-xl font-bold">Payment orders</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search customer, email, product, reference or user ID" className="w-full rounded-lg border border-border bg-background px-3 py-3 text-sm" /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-3 text-sm"><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
         <p className="mt-1 text-sm text-muted-foreground">Approve only after independently confirming the transaction on the correct blockchain/network.</p>
         {orders.length === 0 ? <p className="mt-5 text-sm text-muted-foreground">No payment orders found.</p> : (
           <div className="mt-4 space-y-3">
-            {orders.map((order) => (
+            {visibleOrders.map((order) => (
               <article key={order.id} className="rounded-xl border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
