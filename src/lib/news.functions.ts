@@ -19,9 +19,54 @@ function decodeCalendarText(value: string): string {
 }
 
 function readCell(row: string, cell: string): string {
-  const pattern = new RegExp("<td[^>]*class=[^>]*calendar__" + cell + "[^>]*>([\\s\\S]*?)</td>", "i");
-  const match = row.match(pattern);
-  return match ? decodeCalendarText(match[1]) : "";
+  // Match the class token regardless of HTML attribute order or quoting.
+  const cells = row.match(/<td\\b[^>]*>[\\s\\S]*?<\\/td>/gi) ?? [];
+  for (const markup of cells) {
+    const attrs = markup.match(/^<td\\b([^>]*)>/i)?.[1] ?? "";
+    const className = attrs.match(/class=["']([^"']+)["']/i)?.[1] ?? "";
+    if (className.split(/\\s+/).includes("calendar__" + cell)) {
+      return decodeCalendarText(markup.replace(/^<td\\b[^>]*>/i, "").replace(/<\\/td>$/i, ""));
+    }
+  }
+  return "";
+}
+
+function localCalendarTimeToIso(year: number, monthIndex: number, day: number, hour: number, minute: number): string {
+  // Forex Factory calendar timestamps without an offset are in its calendar timezone (New York).
+  const target = Date.UTC(year, monthIndex, day, hour, minute);
+  let guess = target;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  for (let i = 0; i < 4; i++) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((part) => [part.type, part.value]));
+    const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second));
+    guess += target - represented;
+  }
+  return new Date(guess).toISOString();
+}
+
+function parseCalendarDateTime(value: string, year: number, monthIndex: number, fallbackTime: string): string | null {
+  const raw = value.trim();
+  if (raw) {
+    // Preserve explicit UTC offsets supplied by Forex Factory.
+    if (/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)) {
+      const timestamp = new Date(raw);
+      return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
+    }
+    // Offset-free ISO date/time values are calendar-local, not server-local.
+    const iso = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+    if (iso) return localCalendarTimeToIso(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]));
+  }
+  const dateMatch = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const dayText = dateMatch ? Number(dateMatch[3]) : Number(fallbackTime.match(/(?:^|\\s)(\\d{1,2})(?:st|nd|rd|th)?(?:\\s|$)/i)?.[1]);
+  const clock = fallbackTime.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)/i);
+  if (!dayText || !clock) return null;
+  let hour = Number(clock[1]) % 12;
+  if (clock[3].toLowerCase() === "pm") hour += 12;
+  return localCalendarTimeToIso(year, monthIndex, dayText, hour, Number(clock[2] ?? 0));
 }
 
 function parseForexFactoryMonth(html: string, year: number, monthIndex: number): FFEvent[] {
@@ -33,13 +78,10 @@ function parseForexFactoryMonth(html: string, year: number, monthIndex: number):
       ?? row.match(/data-datetime=["']([^"']+)["']/i)?.[1] ?? "";
     const dateCell = readCell(row, "date");
     if (dateCell) currentDate = dateCell;
-    let date = datetime;
-    if (!date && currentDate) {
-      const timeCell = readCell(row, "time");
-      const parsed = new Date(currentDate + " " + year + " " + (timeCell && timeCell !== "All Day" ? timeCell : "00:00"));
-      if (Number.isFinite(parsed.getTime())) date = parsed.toISOString();
-    }
-    if (!date || !Number.isFinite(new Date(date).getTime())) continue;
+    const timeCell = readCell(row, "time");
+    const date = parseCalendarDateTime(datetime, year, monthIndex, currentDate + " " + timeCell);
+    // Never silently turn an unparsed event into midnight UTC (which displays as 1:00 AM in Nigeria).
+    if (!date) continue;
     const impactMarkup = row.match(/<td[^>]*class=["'][^"']*calendar__impact[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? "";
     const impactTitle = impactMarkup.match(/title=["']([^"']+)["']/i)?.[1] ?? "";
     if (!/ff-impact-red|impact-red|icon--ff-impact-red|high/i.test(impactMarkup + " " + impactTitle)) continue;
