@@ -1,7 +1,8 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart } from "lucide-react";
+import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart, Moon, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { NotificationBell } from "./NotificationBell";
 
 const NAV = [
@@ -21,6 +22,7 @@ const ADMIN = [
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user, profile, isAdmin, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const onLogout = async () => { await logout(); navigate({ to: "/login", search: { returnTo: undefined } }); };
@@ -45,6 +47,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
+        <button onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} className="mb-4 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground">
+          {theme === "light" ? <Moon style={{ width: 18, height: 18 }} /> : <Sun style={{ width: 18, height: 18 }} />}
+          {theme === "light" ? "Dark theme" : "Light theme"}
+        </button>
         <div className="border-t border-sidebar-border pt-4">
           <div className="mb-3 flex items-center justify-between gap-2 px-2">
             <div className="min-w-0">
@@ -66,6 +72,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <span className="font-bold text-gradient">Financial Elevation Academy</span>
           </Link>
           <div className="flex items-center gap-2">
+            <button onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} className="flex h-9 w-9 items-center justify-center rounded-lg glass text-muted-foreground" title={theme === "light" ? "Dark theme" : "Light theme"}>
+              {theme === "light" ? <Moon style={{ width: 18, height: 18 }} /> : <Sun style={{ width: 18, height: 18 }} />}
+            </button>
             <NotificationBell />
             <button onClick={onLogout} aria-label="Logout" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-muted-foreground"><LogOut style={{ width: 18, height: 18 }} /></button>
           </div>
