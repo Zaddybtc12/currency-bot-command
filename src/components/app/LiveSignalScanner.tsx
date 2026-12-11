@@ -38,7 +38,8 @@ export function LiveSignalScanner() {
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Setup score</p><p className="mt-1 font-semibold">{active ? `${signal.confidence}/100` : "—"}</p></div>
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Entry</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.entry ?? signal.price : "—"}</p></div>
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Stop loss</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.stopLoss : "—"}</p></div>
-                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Take profit</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.takeProfit : "—"}</p></div>
+                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Take profit 1 · 1:3</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.takeProfit : "—"}</p></div>
+                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Take profit 2 · 1:5</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.takeProfit2 : "—"}</p></div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">{signal.reason}</p>
               <p className="mt-2 text-[10px] text-muted-foreground">{signal.updatedAt ? `Quote: ${new Date(signal.updatedAt).toLocaleString()}` : "No recent quote"}</p>
@@ -46,7 +47,7 @@ export function LiveSignalScanner() {
           })}
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Non-Gold setups use the existing fixed 100-pip stop loss and 300-pip take profit. Gold uses a stricter 1H/15m trend alignment, 20-bar breakout retest, RSI momentum and volatility filter; its stop is volatility-based (minimum $3) and target is 2R. Gold setup score measures rule confluence, not historical win probability. Gold uses a refreshed XAU/USD spot quote for displayed entry and levels, with Yahoo Finance GC=F futures candles for technical confirmation; futures and spot can differ. The spot quote refreshes about every 30 seconds and may differ from TradingView OANDA or your broker. US100 uses the Nasdaq 100 index (^NDX) as a proxy. Verify quotes and contract specifications with your broker before trading.</p>
+      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Every active signal now provides two targets from the same stop loss: TP1 at 1:3 risk/reward and TP2 at 1:5 risk/reward. Non-Gold setups retain the fixed 100-pip stop distance; Gold uses a stricter 1H/15m trend alignment, 20-bar breakout retest, RSI momentum and volatility filter, with an ATR-based stop (minimum $3). Gold setup score measures rule confluence, not historical win probability. Gold uses a refreshed XAU/USD spot quote for displayed entry and levels, with Yahoo Finance GC=F futures candles for technical confirmation; futures and spot can differ. The spot quote refreshes about every 30 seconds and may differ from TradingView OANDA or your broker. US100 uses the Nasdaq 100 index (^NDX) as a proxy. Verify quotes and contract specifications with your broker before trading.</p>
       {dataUpdatedAt > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Scanner refreshed {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}
     </section>
   );
