@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart, Moon, Sun, Menu, X } from "lucide-react";
+import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart, Moon, Sun, Menu, X, Gift } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,7 +13,7 @@ const NAV = [
   { label: "Mentorship", path: "/mentorship", icon: GraduationCap },
   { label: "News", path: "/news", icon: Newspaper },
   { label: "Live AI", path: "/live-predictions", icon: Brain },
-  { label: "Account", path: "/account-management", icon: User },
+  { label: "Account", path: "/account-management", icon: User },\n  { label: "Referrals", path: "/referrals", icon: Gift },
 ] as const;
 const ADMIN = [
   { label: "Admin", mobile: "Admin", path: "/admin", icon: Shield },
