@@ -119,7 +119,7 @@ function NewsPage() {
       <section className="rounded-2xl glass p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Monthly high-impact releases</h2></div>
-          <span className="text-xs text-muted-foreground">{syncing ? "Syncing live feed…" : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : "Waiting for update"}</span>
+          <span className="text-xs text-muted-foreground">{syncing ? "Syncing live feed…" : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true }) + " WAT"}` : "Waiting for update"}</span>
         </div>
         {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading monthly economic calendar…</p> :
           events.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No high-impact events are saved for {monthLabel} yet. Try refreshing again shortly.</p> :
@@ -130,7 +130,7 @@ function NewsPage() {
                 <article key={event.id} className="rounded-xl border border-border p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div><div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{event.currency}</span><span className="rounded-md bg-red-500/10 px-2 py-1 text-xs font-bold text-red-400">HIGH IMPACT</span><span className={`rounded-md px-2 py-1 text-xs font-semibold ${released ? "bg-secondary text-muted-foreground" : "bg-emerald-500/10 text-emerald-400"}`}>{released ? "Released" : "Upcoming"}</span></div><h3 className="mt-2 font-semibold">{event.title}</h3></div>
-                    <div className="text-left text-sm sm:text-right"><p className="inline-flex items-center gap-1 text-muted-foreground"><Clock3 className="h-3.5 w-3.5" />{new Date(event.event_time).toLocaleString()}</p></div>
+                    <div className="text-left text-sm sm:text-right"><p className="inline-flex items-center gap-1 text-muted-foreground"><Clock3 className="h-3.5 w-3.5" />{new Date(event.event_time).toLocaleString("en-NG", { timeZone: "Africa/Lagos", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) + " WAT"}</p></div>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                     <div className="rounded-lg bg-background/50 p-3"><p className="text-xs text-muted-foreground">Forecast</p><p className="mt-1 font-semibold">{event.forecast || "—"}</p></div>
@@ -143,7 +143,7 @@ function NewsPage() {
           </div>
         }
       </section>
-      <p className="text-center text-xs text-muted-foreground">Source: Forex Factory monthly calendar pages. The page syncs this month and next month when a signed-in user opens or refreshes it, and checks for updates every 5 minutes. Only High Impact events are stored and displayed. Times are shown in your device's local timezone. Market data can change; this calendar is informational, not financial advice.</p>
+      <p className="text-center text-xs text-muted-foreground">Source: Forex Factory monthly calendar pages. The page syncs this month and next month when a signed-in user opens or refreshes it, and checks for updates every 5 minutes. Only High Impact events are stored and displayed. All event times are displayed in Nigeria time (WAT, UTC+1). Market data can change; this calendar is informational, not financial advice.</p>
     </main>
   );
 }
