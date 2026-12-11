@@ -56,7 +56,7 @@ type LogRow = {
 
 const initialForm = {
   name: "My Trading Bot",
-  strategy: "sma_cross",
+  strategy: "gold_confluence",
   symbol: "XAU/USD",
   timeframe: "1m",
   lot_size: "0.01",
@@ -284,7 +284,7 @@ export function BotEngine() {
           <div>
             <h2 className="text-xl font-bold">Bot Control Center</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Gold-only fast scalping. The bot opens 5–8 positions together and calculates lot size automatically within a 1% combined risk cap.
+              Gold-only unified confluence scalping. Trend, pullback, momentum, breakout and candle confirmation work together in one strategy. The bot opens 5–8 positions together with automatic sizing and a 1% combined risk cap.
             </p>
           </div>
           <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-400">
@@ -359,15 +359,13 @@ export function BotEngine() {
               </label>
 
               <label className="space-y-2 text-sm">
-                <span>Strategy</span>
+                <span>Unified strategy (all methods combined)</span>
                 <select
                   value={form.strategy}
                   onChange={(e) => setForm({ ...form, strategy: e.target.value })}
                   className="w-full rounded-lg border border-white/10 bg-background px-3 py-3"
                 >
-                  {Object.entries(STRATEGIES).map(([key, strategy]) => (
-                    <option key={key} value={key}>{strategy.label}</option>
-                  ))}
+                  <option value="gold_confluence">Unified Gold Confluence</option>
                 </select>
               </label>
 
