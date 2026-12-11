@@ -12,7 +12,8 @@ export function SocialButtons() {
   return (
     <div className="flex items-center gap-2">
       <a href={CONTACT.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-primary hover:text-accent"><TelegramIcon className="h-5 w-5" /></a>
-      <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-primary hover:text-accent"><InstagramIcon className="h-5 w-5" /></a>\n      <a href={CONTACT.whatsappLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-whatsapp"><WhatsAppIcon className="h-5 w-5" /></a>
+      <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-primary hover:text-accent"><InstagramIcon className="h-5 w-5" /></a>
+      <a href={CONTACT.whatsappLink} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-whatsapp"><WhatsAppIcon className="h-5 w-5" /></a>
     </div>
   );
 }
