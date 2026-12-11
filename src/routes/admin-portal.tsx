@@ -60,13 +60,13 @@ function AdminPortal() {
     const [o, r, u, roleResult, b, t, p, referralResult, settingsResult] = await Promise.all([
       supabase.from("orders").select("id,user_name,user_email,product_name,product_type,amount,payment_method,note,status,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("account_requests").select("id,full_name,whatsapp_number,broker_name,trading_server,mt5_login_id,account_balance,status,created_at").order("created_at", { ascending: false }).limit(100),
-      supabase.from("profiles").select("id,full_name,email,phone,country,created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("profiles").select("id,full_name,email,phone,country,created_at,is_suspended,referral_code").order("created_at", { ascending: false }).limit(500),
       supabase.from("user_roles").select("user_id,role"),
       supabase.from("bots").select("id,user_id,name,plan_id,symbol,strategy,status,mode,paper_balance,created_at").order("created_at", { ascending: false }).limit(500),
       supabase.from("trades").select("id,user_id,bot_id,symbol,side,lot_size,entry_price,exit_price,pnl,status,opened_at,closed_at").order("opened_at", { ascending: false }).limit(500),
       supabase.from("products").select("product_id,product_type,name,price,updated_at").order("product_type"),
     ]);
-    const failed = [o, r, u, roleResult, b, t, p].find((x) => x.error);
+    const failed = [o, r, u, roleResult, b, t, p, referralResult, settingsResult].find((x) => x.error);
     if (failed?.error) setError(failed.error.message);
     else {
       setOrders((o.data ?? []) as Order[]);
