@@ -90,6 +90,24 @@ export function strategySignal(strategy: StrategyId, candles: Candle[]): "buy" |
   return null;
 }
 
+/** Responsive 1-minute Gold momentum setup: trend alignment plus a confirming candle. */
+export function goldScalpSignal(candles: Candle[]): "buy" | "sell" | null {
+  const n = candles.length;
+  if (n < 14) return null;
+  const closes = candles.map((c) => c.c);
+  const fast = sma(closes, 5, n);
+  const slow = sma(closes, 13, n);
+  const last = candles[n - 1]!;
+  const previous = candles[n - 2]!;
+  if (fast == null || slow == null) return null;
+
+  const bullish = fast > slow && last.c > fast && last.c > last.o && last.c > previous.c;
+  const bearish = fast < slow && last.c < fast && last.c < last.o && last.c < previous.c;
+  if (bullish) return "buy";
+  if (bearish) return "sell";
+  return null;
+}
+
 /** USD pip value per 1.00 lot. USD-quoted pairs use the fixed value; USD-base pairs convert at the current price. */
 export function pipValue(inst: Instrument, price: number): number {
   if (inst.pipValuePerLot > 0) return inst.pipValuePerLot;
