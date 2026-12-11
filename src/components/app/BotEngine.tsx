@@ -7,8 +7,9 @@ import {
   closeTrade,
   getBotPlan,
   tickMyBots,
+  getQuotes,
 } from "@/lib/engine.functions";
-import { INSTRUMENTS, STRATEGIES } from "@/lib/market";
+import { INSTRUMENTS, STRATEGIES, getInstrument, tradePnl } from "@/lib/market";
 
 type BotRow = {
   id: string;
@@ -74,6 +75,7 @@ const date = (value?: string | null) =>
 export function BotEngine() {
   const [bots, setBots] = useState<BotRow[]>([]);
   const [trades, setTrades] = useState<TradeRow[]>([]);
+  const [livePrices, setLivePrices] = useState<Record<string, number>>({});
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
   const [rules, setRules] = useState<{
@@ -123,7 +125,23 @@ export function BotEngine() {
     if (logResult.error) throw logResult.error;
 
     setBots((botResult.data ?? []) as BotRow[]);
-    setTrades((tradeResult.data ?? []) as TradeRow[]);
+    const loadedTrades = (tradeResult.data ?? []) as TradeRow[];
+    setTrades(loadedTrades);
+    const openSymbols = [...new Set(loadedTrades.filter((trade) => trade.status === "open").map((trade) => trade.symbol))];
+    if (openSymbols.length) {
+      try {
+        const quoteResult = await getQuotes({ data: { symbols: openSymbols } });
+        const nextPrices: Record<string, number> = {};
+        for (const [symbol, quote] of Object.entries(quoteResult)) {
+          if (quote && Number.isFinite(quote.price)) nextPrices[symbol] = quote.price;
+        }
+        setLivePrices(nextPrices);
+      } catch {
+        // Keep the last known quote; the trade remains open if market data is temporarily unavailable.
+      }
+    } else {
+      setLivePrices({});
+    }
     setLogs((logResult.data ?? []) as LogRow[]);
     setPlan(planResult.plan);
     setRules(planResult.rules);
@@ -215,6 +233,13 @@ export function BotEngine() {
   const totalPnl = trades
     .filter((trade) => trade.status === "closed")
     .reduce((sum, trade) => sum + Number(trade.pnl ?? 0), 0);
+  const floatingPnl = openTrades.reduce((sum, trade) => {
+    const price = livePrices[trade.symbol];
+    const instrument = getInstrument(trade.symbol);
+    if (price == null || !instrument) return sum;
+    return sum + tradePnl(trade.side as "buy" | "sell", Number(trade.entry_price), price, Number(trade.lot_size), instrument);
+  }, 0);
+  const moneyClass = (value: number) => value >= 0 ? "text-emerald-400" : "text-red-400";
 
   if (loading) {
     return (
@@ -257,6 +282,7 @@ export function BotEngine() {
             ["Total Bots", bots.length],
             ["Running Bots", running],
             ["Open Trades", openTrades.length],
+            ["Floating P/L", money(floatingPnl)],
             ["Closed Trade P/L", money(totalPnl)],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-xl border border-white/10 bg-background/40 p-4">
@@ -523,18 +549,39 @@ export function BotEngine() {
                         {trade.lot_size} lots · Opened {date(trade.opened_at)}
                       </p>
                     </div>
-                    <span className={`text-sm font-bold ${
-                      Number(trade.pnl ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"
-                    }`}>
-                      {trade.status === "closed" ? money(trade.pnl) : "OPEN"}
-                    </span>
+                    <div className="text-right">
+                      <span className={`text-sm font-bold ${moneyClass(
+                        trade.status === "closed"
+                          ? Number(trade.pnl ?? 0)
+                          : (() => {
+                              const price = livePrices[trade.symbol];
+                              const instrument = getInstrument(trade.symbol);
+                              return price != null && instrument
+                                ? tradePnl(trade.side as "buy" | "sell", Number(trade.entry_price), price, Number(trade.lot_size), instrument)
+                                : 0;
+                            })()
+                      )}`}>
+                        {trade.status === "closed"
+                          ? money(trade.pnl)
+                          : (() => {
+                              const price = livePrices[trade.symbol];
+                              const instrument = getInstrument(trade.symbol);
+                              return price != null && instrument
+                                ? money(tradePnl(trade.side as "buy" | "sell", Number(trade.entry_price), price, Number(trade.lot_size), instrument))
+                                : "P/L unavailable";
+                            })()}
+                      </span>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {trade.status === "closed" ? "REALIZED P/L" : "FLOATING P/L"}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                     <div>Entry: {trade.entry_price}</div>
                     <div>Stop loss: {trade.stop_loss}</div>
                     <div>Take profit: {trade.take_profit}</div>
-                    <div>Exit: {trade.exit_price ?? "—"}</div>
+                    <div>{trade.status === "open" ? "Current price" : "Exit"}: {trade.status === "open" ? (livePrices[trade.symbol]?.toFixed(getInstrument(trade.symbol)?.decimals ?? 5) ?? "—") : (trade.exit_price ?? "—")}</div>
                   </div>
 
                   {trade.status === "open" && (
