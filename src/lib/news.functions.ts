@@ -7,7 +7,7 @@ const PAIR_YAHOO: Record<string, string> = { "XAU/USD": "GC=F", "EUR/USD": "EURU
 
 interface FFEvent { title: string; country: string; date: string; impact: string; forecast: string; previous: string; actual?: string }
 
-/** Syncs this week's high-impact USD events from the ForexFactory calendar feed (at most every 30 min). */
+/** Syncs the full current month of high-impact events across all currencies (at most every 30 min). */
 export const syncNewsEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
@@ -15,9 +15,9 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
   const { data: st, error: stateReadError } = await supabaseAdmin.from("sync_state").select("synced_at").eq("key", "ff_calendar").maybeSingle();
   if (stateReadError) throw new Error(`Could not check calendar sync status: ${stateReadError.message}`);
   if (st && Date.now() - new Date(st.synced_at).getTime() < 30 * 60_000) return { synced: false };
-  const res = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json", { headers: { "User-Agent": "Mozilla/5.0" } });
+  const res = await fetch("https://nfs.faireconomy.media/ff_calendar_thismonth.json", { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) return { synced: false, error: `Calendar feed ${res.status}` };
-  const events = ((await res.json()) as FFEvent[]).filter((e) => e.impact === "High" && e.country === "USD" && Number.isFinite(new Date(e.date).getTime()));
+  const events = ((await res.json()) as FFEvent[]).filter((e) => e.impact === "High" && typeof e.country === "string" && e.country.length > 0 && Number.isFinite(new Date(e.date).getTime()));
   const rows = events.map((e) => ({
     external_key: `${e.title}|${e.date}`, title: e.title, currency: e.country, impact: "high",
     event_time: new Date(e.date).toISOString(), forecast: e.forecast ?? "", previous: e.previous ?? "", actual: e.actual ?? "",
