@@ -57,12 +57,12 @@ type LogRow = {
 const initialForm = {
   name: "My Trading Bot",
   strategy: "sma_cross",
-  symbol: "EUR/USD",
-  timeframe: "5m",
+  symbol: "XAU/USD",
+  timeframe: "1m",
   lot_size: "0.01",
   stop_loss_pips: "30",
   take_profit_pips: "60",
-  max_open_trades: "2",
+  max_open_trades: "8",
   max_daily_loss: "50",
 };
 
@@ -207,7 +207,7 @@ export function BotEngine() {
           strategy: form.strategy,
           symbol: form.symbol,
           timeframe: form.timeframe,
-          lot_size: Number(form.lot_size),
+          lot_size: 0.01,
           stop_loss_pips: Number(form.stop_loss_pips),
           take_profit_pips: Number(form.take_profit_pips),
           max_open_trades: Number(form.max_open_trades),
@@ -352,7 +352,7 @@ export function BotEngine() {
                   className="w-full rounded-lg border border-white/10 bg-background px-3 py-3"
                 >
                   {INSTRUMENTS.filter((item) =>
-                    rules?.symbols.includes(item.symbol)
+                    item.symbol === "XAU/USD"
                   ).map((item) => (
                     <option key={item.symbol} value={item.symbol}>{item.symbol}</option>
                   ))}
@@ -366,17 +366,16 @@ export function BotEngine() {
                   onChange={(e) => setForm({ ...form, timeframe: e.target.value })}
                   className="w-full rounded-lg border border-white/10 bg-background px-3 py-3"
                 >
-                  {["1m", "5m", "15m", "1h"].map((tf) => (
+                  {["1m"].map((tf) => (
                     <option key={tf} value={tf}>{tf}</option>
                   ))}
                 </select>
               </label>
 
               {[
-                ["lot_size", "Lot size"],
                 ["stop_loss_pips", "Stop loss (pips)"],
                 ["take_profit_pips", "Take profit (pips)"],
-                ["max_open_trades", "Maximum open trades"],
+                ["max_open_trades", "Simultaneous positions (5–8)"],
                 ["max_daily_loss", "Maximum daily loss ($)"],
               ].map(([key, label]) => (
                 <label key={key} className="space-y-2 text-sm">
@@ -384,9 +383,9 @@ export function BotEngine() {
                   <input
                     type="number"
                     required
-                    min={key === "lot_size" ? "0.01" : "1"}
-                    max={key === "lot_size" ? "10" : key === "max_open_trades" ? "10" : undefined}
-                    step={key === "lot_size" ? "0.01" : "1"}
+                    min={key === "max_open_trades" ? "5" : "1"}
+                    max={key === "max_open_trades" ? "8" : undefined}
+                    step="1"
                     value={form[key as keyof typeof form]}
                     onChange={(e) => setForm({ ...form, [key]: e.target.value })}
                     className="w-full rounded-lg border border-white/10 bg-background px-3 py-3"
