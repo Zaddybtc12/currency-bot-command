@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
-  checkExit, fetchCandles, getInstrument, levels, strategySignal, timeframeMs, tradePnl, type StrategyId,
+  checkExit, fetchCandles, getInstrument, levels, pipValue, strategySignal, timeframeMs, tradePnl, type StrategyId,
 } from "@/lib/market";
 
 type Admin = SupabaseClient<Database>;
@@ -36,9 +36,15 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
     await db.from("bots").update({ status: "stopped", last_error: "Unknown instrument" }).eq("id", bot.id);
     return;
   }
+  if (bot.symbol !== "XAU/USD") {
+    const reason = "Gold-only scalping mode: this bot is paused because it is not configured for XAU/USD.";
+    await db.from("bots").update({ status: "paused", last_error: reason }).eq("id", bot.id);
+    await log(db, bot, "warn", reason);
+    return;
+  }
   try {
-    const { candles, price, marketTime } = await fetchCandles(inst.yahoo, bot.timeframe);
-    const tfMs = timeframeMs(bot.timeframe);
+    const { candles, price, marketTime } = await fetchCandles(inst.yahoo, "1m");
+    const tfMs = timeframeMs("1m");
     const now = Date.now();
     const stale = now - marketTime > Math.max(tfMs * 3, 15 * 60_000);
 
@@ -84,21 +90,40 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
     } else {
       const closed = candles.filter((k) => k.t + tfMs <= now);
       const last = closed.at(-1);
-      const openCount = (open ?? []).length - 0;
-      const { count: stillOpen } = await db.from("trades").select("id", { count: "exact", head: true }).eq("bot_id", bot.id).eq("status", "open");
       const signal = strategySignal(bot.strategy as StrategyId, closed);
-      if (signal && last && (stillOpen ?? openCount) < bot.max_open_trades) {
-        const { count: sameBar } = await db.from("trades").select("id", { count: "exact", head: true })
+      if (signal && last) {
+        const { count: sameBar, error: sameBarError } = await db.from("trades").select("id", { count: "exact", head: true })
           .eq("bot_id", bot.id).gte("opened_at", new Date(last.t + tfMs).toISOString());
-        if (!sameBar) {
-          const lv = levels(signal, price, Number(bot.stop_loss_pips), Number(bot.take_profit_pips), inst);
-          await db.from("trades").insert({
-            bot_id: bot.id, user_id: bot.user_id, symbol: bot.symbol, side: signal, lot_size: bot.lot_size,
-            entry_price: price, stop_loss: lv.stopLoss, take_profit: lv.takeProfit, mode: "paper",
-          });
-          const msg = `Opened ${signal.toUpperCase()} ${bot.symbol} ${Number(bot.lot_size).toFixed(2)} lots at ${price.toFixed(inst.decimals)} · SL ${lv.stopLoss.toFixed(inst.decimals)} · TP ${lv.takeProfit.toFixed(inst.decimals)} (paper)`;
-          await log(db, bot, "trade", msg);
-          await notify(db, bot.user_id, `${bot.name}: trade opened`, msg);
+        if (sameBarError) throw sameBarError;
+        const { data: currentlyOpen, error: openReadError } = await db.from("trades").select("lot_size, entry_price, stop_loss")
+          .eq("bot_id", bot.id).eq("status", "open");
+        if (openReadError) throw openReadError;
+        const maxPositions = 8;
+        const freeSlots = maxPositions - (currentlyOpen ?? []).length;
+        if (!sameBar && freeSlots >= 5) {
+          const slPips = Number(bot.stop_loss_pips);
+          const tpPips = Number(bot.take_profit_pips);
+          const perLotPipValue = pipValue(inst, price);
+          const existingRisk = (currentlyOpen ?? []).reduce((sum, trade) =>
+            sum + (Math.abs(Number(trade.entry_price) - Number(trade.stop_loss)) / inst.pip) * perLotPipValue * Number(trade.lot_size), 0);
+          const batchRiskBudget = Math.max(0, balance * 0.01 - existingRisk);
+          const rawLots = batchRiskBudget / (freeSlots * slPips * perLotPipValue);
+          const automaticLots = Math.floor(rawLots * 100 + 1e-9) / 100;
+          if (!(automaticLots >= 0.01) || !Number.isFinite(automaticLots)) {
+            patch.last_error = "Gold batch skipped: account balance is too small to open 5–8 positions at the 1% combined risk cap with the current stop loss.";
+          } else {
+            const lv = levels(signal, price, slPips, tpPips, inst);
+            const batch = Array.from({ length: freeSlots }, () => ({
+              bot_id: bot.id, user_id: bot.user_id, symbol: "XAU/USD", side: signal,
+              lot_size: automaticLots, entry_price: price, stop_loss: lv.stopLoss,
+              take_profit: lv.takeProfit, mode: "paper",
+            }));
+            const { data: opened, error: batchError } = await db.from("trades").insert(batch).select("id");
+            if (batchError) throw batchError;
+            const msg = `Opened ${opened?.length ?? freeSlots} simultaneous ${signal.toUpperCase()} XAU/USD scalps at ${price.toFixed(inst.decimals)} · automatic size ${automaticLots.toFixed(2)} lots each · combined batch risk capped at 1% of paper balance · SL ${lv.stopLoss.toFixed(inst.decimals)} · TP ${lv.takeProfit.toFixed(inst.decimals)} (paper)`;
+            await log(db, bot, "trade", msg);
+            await notify(db, bot.user_id, `${bot.name}: Gold scalp batch opened`, msg);
+          }
         }
       }
     }
