@@ -12,7 +12,7 @@ const TRADINGVIEW_SYMBOLS = [
   { proName: "OANDA:XAUUSD", title: "Gold" },
   { proName: "OANDA:XAGUSD", title: "Silver" },
   { proName: "BITSTAMP:BTCUSD", title: "Bitcoin" },
-  { proName: "TVC:DJI", title: "Dow Jones" },
+  { proName: "DJ:DJI", title: "Dow Jones" },
 ];
 
 export function MarketTicker() {
