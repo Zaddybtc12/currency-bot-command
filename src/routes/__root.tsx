@@ -84,11 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Forex AI — Trade Smarter. Powered by AI." },
-      { name: "description", content: "Real-time AI market predictions, Forex signals, trading bots and account management." },
-      { name: "author", content: "Forex AI" },
-      { property: "og:title", content: "Forex AI — Trade Smarter. Powered by AI." },
-      { property: "og:description", content: "Real-time AI market predictions, Forex signals, trading bots and account management." },
+      { title: "Financial Elevation Academy — Elevate Your Financial Future." },
+      { name: "description", content: "Financial Elevation Academy provides market education, Forex signals, trading tools and learning resources." },
+      { name: "author", content: "Financial Elevation Academy" },
+      { property: "og:title", content: "Financial Elevation Academy — Elevate Your Financial Future." },
+      { property: "og:description", content: "Financial Elevation Academy provides market education, Forex signals, trading tools and learning resources." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
           ],
@@ -108,7 +108,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <HeadContent />
       </head>
