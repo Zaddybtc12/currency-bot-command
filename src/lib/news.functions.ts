@@ -31,12 +31,11 @@ function readCell(row: string, cell: string): string {
   return "";
 }
 
-function localCalendarTimeToIso(year: number, monthIndex: number, day: number, hour: number, minute: number): string {
-  // Forex Factory calendar timestamps without an offset are in its calendar timezone (New York).
+function localCalendarTimeToIsoInZone(year: number, monthIndex: number, day: number, hour: number, minute: number, timeZone: string): string {
   const target = Date.UTC(year, monthIndex, day, hour, minute);
   let guess = target;
   const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
   });
   for (let i = 0; i < 4; i++) {
@@ -48,46 +47,67 @@ function localCalendarTimeToIso(year: number, monthIndex: number, day: number, h
   return new Date(guess).toISOString();
 }
 
-function parseCalendarDateTime(value: string, year: number, monthIndex: number, fallbackTime: string): string | null {
-  const raw = value.trim();
+function getForexFactoryTimeZone(html: string): string {
+  const text = decodeCalendarText(html);
+  const match = text.match(/Calendar Time Zone:\s*([A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?)/i);
+  return match?.[1] || "America/New_York";
+}
 
-  // Forex Factory's machine-readable event timestamp is authoritative. It
-  // includes the scheduled clock and offset; the visible clock can be rendered
-  // in a different timezone and must not override it.
+function parseCalendarDateTime(value: string, year: number, monthIndex: number, fallbackTime: string, calendarTimeZone: string): string | null {
+  const raw = value.trim();
+  const rawIso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const rawHasClock = !!rawIso && (Number(rawIso[4]) !== 0 || Number(rawIso[5]) !== 0 || Number(rawIso[6] ?? 0) !== 0);
+  const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+
+  // A midnight machine timestamp is often only a date placeholder. If the row
+  // has a real clock, use that clock in the timezone declared by the FF page.
+  if (visibleClock && (!raw || (rawIso && !rawHasClock))) {
+    const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
+    const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
+    if (!Number.isFinite(parsedDate.getTime())) return null;
+    let hour = Number(visibleClock[1]) % 12;
+    if (visibleClock[3].toLowerCase() === "pm") hour += 12;
+    return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
+      hour, Number(visibleClock[2] ?? 0), calendarTimeZone);
+  }
+
+  // A non-placeholder timestamp with an explicit offset is the most reliable source.
   if (raw && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
     const timestamp = new Date(raw);
     return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
   }
 
-  // Offset-free machine timestamps are interpreted in Forex Factory's
-  // calendar timezone (New York), never in the server's timezone.
-  const rawIso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  // Offset-free source timestamps are interpreted in the timezone declared by FF.
   if (rawIso) {
-    return localCalendarTimeToIso(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]), Number(rawIso[4]), Number(rawIso[5]));
+    return localCalendarTimeToIsoInZone(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]),
+      Number(rawIso[4]), Number(rawIso[5]), calendarTimeZone);
   }
 
-  // Fall back to the visible clock only when the source has no usable timestamp.
-  const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
-  if (!visibleClock) return null;
-  const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
-  const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
-  if (!Number.isFinite(parsedDate.getTime())) return null;
-  let hour = Number(visibleClock[1]) % 12;
-  if (visibleClock[3].toLowerCase() === "pm") hour += 12;
-  return localCalendarTimeToIso(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(), hour, Number(visibleClock[2] ?? 0));
+  // No valid source timestamp: use the displayed clock if one is available.
+  if (visibleClock) {
+    const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
+    const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
+    if (!Number.isFinite(parsedDate.getTime())) return null;
+    let hour = Number(visibleClock[1]) % 12;
+    if (visibleClock[3].toLowerCase() === "pm") hour += 12;
+    return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
+      hour, Number(visibleClock[2] ?? 0), calendarTimeZone);
+  }
+  return null;
 }
 
 function parseForexFactoryMonth(html: string, year: number, monthIndex: number): FFEvent[] {
   const rows = html.match(/<tr\b[^>]*class=["'][^"']*calendar__row[^"']*["'][^>]*>[\s\S]*?<\/tr>/gi) ?? [];
   const output: FFEvent[] = [];
   let currentDate = "";
+  const calendarTimeZone = getForexFactoryTimeZone(html);
   for (const row of rows) {
     const datetime = row.match(/data-event-datetime=["']([^"']+)["']/i)?.[1]
       ?? row.match(/data-datetime=["']([^"']+)["']/i)?.[1] ?? "";
     const dateCell = readCell(row, "date");
     if (dateCell) currentDate = dateCell;
     const timeCell = readCell(row, "time");
-    const date = parseCalendarDateTime(datetime, year, monthIndex, currentDate + " " + timeCell);
+    const date = parseCalendarDateTime(datetime, year, monthIndex, currentDate + " " + timeCell, calendarTimeZone);
     // Never silently turn an unparsed event into midnight UTC (which displays as 1:00 AM in Nigeria).
     if (!date) continue;
     const impactMarkup = row.match(/<td[^>]*class=["'][^"']*calendar__impact[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? "";
