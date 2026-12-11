@@ -36,9 +36,7 @@ export function bestPlan(approvedProductIds: string[]): string | null {
 }
 
 export const STRATEGIES = {
-  sma_cross: { label: "SMA Crossover (9/21)", description: "Buys when the 9-period average crosses above the 21-period average, sells on the opposite cross." },
-  rsi_reversion: { label: "RSI Reversion (14)", description: "Buys when RSI(14) climbs back above 30, sells when it falls back below 70." },
-  breakout: { label: "20-Bar Breakout", description: "Buys a close above the previous 20-bar high, sells a close below the previous 20-bar low." },
+  gold_confluence: { label: "Unified Gold Confluence", description: "One strategy combining multi-timeframe trend, EMA pullback/reclaim, RSI momentum, candle strength, volatility and breakout confirmation." },
 } as const;
 export type StrategyId = keyof typeof STRATEGIES;
 
@@ -90,21 +88,56 @@ export function strategySignal(strategy: StrategyId, candles: Candle[]): "buy" |
   return null;
 }
 
-/** Responsive 1-minute Gold momentum setup: trend alignment plus a confirming candle. */
-export function goldScalpSignal(candles: Candle[]): "buy" | "sell" | null {
-  const n = candles.length;
-  if (n < 14) return null;
-  const closes = candles.map((c) => c.c);
-  const fast = sma(closes, 5, n);
-  const slow = sma(closes, 13, n);
-  const last = candles[n - 1]!;
-  const previous = candles[n - 2]!;
-  if (fast == null || slow == null) return null;
+/**
+ * Unified Gold confluence strategy.
+ * Combines 15m/5m trend alignment, 1m EMA-style SMA pullback/reclaim,
+ * RSI momentum, candle-body strength and a recent micro-breakout.
+ * Uses closed candles only; no setup is forced when filters disagree.
+ */
+export function goldScalpSignal(
+  candles1m: Candle[],
+  candles5m: Candle[],
+  candles15m: Candle[],
+): "buy" | "sell" | null {
+  if (candles1m.length < 30 || candles5m.length < 25 || candles15m.length < 25) return null;
 
-  const bullish = fast > slow && last.c > fast && last.c > last.o && last.c > previous.c;
-  const bearish = fast < slow && last.c < fast && last.c < last.o && last.c < previous.c;
-  if (bullish) return "buy";
-  if (bearish) return "sell";
+  const c1 = candles1m.map((c) => c.c);
+  const c5 = candles5m.map((c) => c.c);
+  const c15 = candles15m.map((c) => c.c);
+  const fast1 = sma(c1, 5), slow1 = sma(c1, 13);
+  const fast5 = sma(c5, 9), slow5 = sma(c5, 21);
+  const fast15 = sma(c15, 9), slow15 = sma(c15, 21);
+  const momentum = rsi(c1, 14);
+  if ([fast1, slow1, fast5, slow5, fast15, slow15, momentum].some((v) => v == null)) return null;
+
+  const last = candles1m.at(-1)!;
+  const previous = candles1m.at(-2)!;
+  const priorRange = candles1m.slice(-7, -1);
+  const recentHigh = Math.max(...priorRange.map((c) => c.h));
+  const recentLow = Math.min(...priorRange.map((c) => c.l));
+  const trueRanges = candles1m.slice(-15).slice(1).map((c, i, a) => {
+    const prev = candles1m.slice(-15)[i]!;
+    return Math.max(c.h - c.l, Math.abs(c.h - prev.c), Math.abs(c.l - prev.c));
+  });
+  const atr = trueRanges.length ? trueRanges.reduce((sum, x) => sum + x, 0) / trueRanges.length : 0;
+  if (!(atr > 0)) return null;
+
+  const bullishTrend = fast5! > slow5! && fast15! > slow15!;
+  const bearishTrend = fast5! < slow5! && fast15! < slow15!;
+  const bullishPullback = previous.l <= fast1! * 1.0005 || previous.c <= fast1!;
+  const bearishPullback = previous.h >= fast1! * 0.9995 || previous.c >= fast1!;
+  const bullishReclaim = last.c > fast1! && last.c > last.o && last.c > previous.c;
+  const bearishReclaim = last.c < fast1! && last.c < last.o && last.c < previous.c;
+  const strongCandle = Math.abs(last.c - last.o) >= atr * 0.20;
+  const bullishBreak = last.c > recentHigh || (last.c > previous.h && last.c > fast1!);
+  const bearishBreak = last.c < recentLow || (last.c < previous.l && last.c < fast1!);
+  const volatility = atr / last.c;
+  if (volatility < 0.00005 || volatility > 0.006) return null;
+
+  if (bullishTrend && bullishPullback && bullishReclaim && strongCandle &&
+      bullishBreak && momentum! >= 51 && momentum! <= 70) return "buy";
+  if (bearishTrend && bearishPullback && bearishReclaim && strongCandle &&
+      bearishBreak && momentum! >= 30 && momentum! <= 49) return "sell";
   return null;
 }
 
