@@ -36,7 +36,7 @@ export const getBotPlan = createServerFn({ method: "GET" })
 
 export const createBot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: BotInput) => d)
+  .validator((d: BotInput) => d)
   .handler(async ({ data, context }) => {
     const plan = await planFor(context.supabase, context.userId);
     const err = validateBotInput(data, plan);
@@ -52,7 +52,7 @@ export const createBot = createServerFn({ method: "POST" })
 type Action = "start" | "stop" | "pause" | "resume" | "delete";
 export const controlBot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { botId: string; action: Action }) => d)
+  .validator((d: { botId: string; action: Action }) => d)
   .handler(async ({ data, context }) => {
     if (!data || typeof data.botId !== "string" || !["start", "stop", "pause", "resume", "delete"].includes(data.action)) {
       throw new Error("Invalid bot action.");
@@ -81,7 +81,8 @@ export const controlBot = createServerFn({ method: "POST" })
       if ((count ?? 0) > PLAN_RULES[plan]!.maxBots) throw new Error("Your current plan's bot limit is lower than your existing bot count.");
     }
     const status = data.action === "start" || data.action === "resume" ? "running" : data.action === "pause" ? "paused" : "stopped";
-    await supabaseAdmin.from("bots").update({ status, last_error: null, last_tick_at: null }).eq("id", bot.id);
+    const { error: statusError } = await supabaseAdmin.from("bots").update({ status, last_error: null, last_tick_at: null }).eq("id", bot.id);
+    if (statusError) throw new Error(statusError.message);
     if (data.action === "stop") {
       // Stopping closes open paper positions at the current market price.
       const inst = getInstrument(bot.symbol)!;
@@ -102,10 +103,12 @@ export const controlBot = createServerFn({ method: "POST" })
           const { error: logError } = await supabaseAdmin.from("bot_logs").insert({ bot_id: bot.id, user_id: bot.user_id, level: "trade", message: `Closed ${t.side.toUpperCase()} ${bot.symbol} at ${price.toFixed(inst.decimals)} (bot stopped) · paper P/L ${pnl.toFixed(2)}` });
           if (logError) throw logError;
         }
-        await supabaseAdmin.from("bots").update({ paper_balance: bal }).eq("id", bot.id);
+        const { error: balanceError } = await supabaseAdmin.from("bots").update({ paper_balance: bal }).eq("id", bot.id);
+        if (balanceError) throw new Error(balanceError.message);
       }
     }
-    await log(`Bot ${status === "running" ? (data.action === "resume" ? "resumed" : "started") : status} (paper trading).`);
+    const { error: logError } = await log(`Bot ${status === "running" ? (data.action === "resume" ? "resumed" : "started") : status} (paper trading).`);
+    if (logError) throw new Error(logError.message);
     if (status === "running") {
       const { tickBot } = await import("@/server/engine.server");
       const { data: fresh } = await supabaseAdmin.from("bots").select("*").eq("id", bot.id).single();
@@ -116,9 +119,10 @@ export const controlBot = createServerFn({ method: "POST" })
 
 export const closeTrade = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tradeId: string }) => d)
+  .validator((d: { tradeId: string }) => d)
   .handler(async ({ data, context }) => {
-    const { data: t } = await context.supabase.from("trades").select("*").eq("id", data.tradeId).eq("user_id", context.userId).eq("status", "open").maybeSingle();
+    const { data: t, error: tradeReadError } = await context.supabase.from("trades").select("*").eq("id", data.tradeId).eq("user_id", context.userId).eq("status", "open").maybeSingle();
+    if (tradeReadError) throw new Error(tradeReadError.message);
     if (!t) throw new Error("Open trade not found");
     const inst = getInstrument(t.symbol)!;
     const { price } = await fetchQuote(inst.yahoo);
@@ -143,7 +147,8 @@ export const closeTrade = createServerFn({ method: "POST" })
 export const tickMyBots = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: bots } = await context.supabase.from("bots").select("*").eq("user_id", context.userId).eq("status", "running");
+    const { data: bots, error: botsError } = await context.supabase.from("bots").select("*").eq("user_id", context.userId).eq("status", "running");
+    if (botsError) throw new Error(botsError.message);
     if (!bots?.length) return { ticked: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { tickBots } = await import("@/server/engine.server");
@@ -152,7 +157,7 @@ export const tickMyBots = createServerFn({ method: "POST" })
 
 /** Public live quotes for the dashboards. */
 export const getQuotes = createServerFn({ method: "GET" })
-  .inputValidator((d: { symbols: string[] }) => ({ symbols: d.symbols.slice(0, 12) }))
+  .validator((d: { symbols: string[] }) => ({ symbols: d.symbols.slice(0, 12) }))
   .handler(async ({ data }) => {
     const out: Record<string, { price: number; changePct: number; marketTime: number } | null> = {};
     await Promise.all(data.symbols.map(async (s) => {
