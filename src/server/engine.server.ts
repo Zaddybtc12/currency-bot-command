@@ -17,6 +17,19 @@ async function notify(db: Admin, userId: string, title: string, body: string) {
 
 /** One engine pass for a bot: manage open trades (SL/TP), enforce risk limits, open new trades on signals. */
 export async function tickBot(db: Admin, bot: Bot): Promise<void> {
+  // Claim this tick with a compare-and-swap on last_tick_at. This prevents
+  // the dashboard poller and scheduled worker from executing the same bot
+  // concurrently and opening/closing duplicate paper trades.
+  const claimedAt = new Date().toISOString();
+  let claim = db.from("bots").update({ last_tick_at: claimedAt })
+    .eq("id", bot.id).eq("status", "running");
+  claim = bot.last_tick_at
+    ? claim.eq("last_tick_at", bot.last_tick_at)
+    : claim.is("last_tick_at", null);
+  const { data: claimed, error: claimError } = await claim.select("id").maybeSingle();
+  if (claimError) throw claimError;
+  if (!claimed) return;
+
   const inst = getInstrument(bot.symbol);
   if (!inst) {
     await log(db, bot, "error", `Unknown instrument ${bot.symbol}`);
@@ -38,10 +51,13 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
       const exit = checkExit(side, Number(t.stop_loss), Number(t.take_profit), after);
       if (exit) {
         const pnl = tradePnl(side, Number(t.entry_price), exit.price, Number(t.lot_size), inst);
-        balance += pnl;
-        await db.from("trades").update({
+        const { data: closedTrade, error: closeError } = await db.from("trades").update({
           status: "closed", exit_price: exit.price, pnl, close_reason: exit.reason, closed_at: new Date(exit.t).toISOString(),
-        }).eq("id", t.id).eq("status", "open");
+        }).eq("id", t.id).eq("status", "open").select("id").maybeSingle();
+        if (closeError) throw closeError;
+        // A competing tick or manual close may have closed this trade first.
+        if (!closedTrade) continue;
+        balance += pnl;
         const msg = `Closed ${side.toUpperCase()} ${bot.symbol} at ${exit.price.toFixed(inst.decimals)} (${exit.reason === "stop_loss" ? "stop loss" : "take profit"}) · paper P/L ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}`;
         await log(db, bot, "trade", msg);
         await notify(db, bot.user_id, `${bot.name}: trade closed`, msg);
