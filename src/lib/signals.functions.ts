@@ -98,8 +98,10 @@ function goldSignal(
   const riskDistance = range == null ? null : Math.max(range * 1.5, 3);
   const stopLoss = direction === "BUY" && riskDistance != null ? spotPrice - riskDistance :
     direction === "SELL" && riskDistance != null ? spotPrice + riskDistance : null;
-  const takeProfit = direction === "BUY" && riskDistance != null ? spotPrice + riskDistance * 2 :
-    direction === "SELL" && riskDistance != null ? spotPrice - riskDistance * 2 : null;
+  const takeProfit = direction === "BUY" && riskDistance != null ? spotPrice + riskDistance * 3 :
+    direction === "SELL" && riskDistance != null ? spotPrice - riskDistance * 3 : null;
+  const takeProfit2 = direction === "BUY" && riskDistance != null ? spotPrice + riskDistance * 5 :
+    direction === "SELL" && riskDistance != null ? spotPrice - riskDistance * 5 : null;
   return {
     symbol: "XAU/USD" as const,
     label: "Gold · spot quote with 1H/15m confirmation",
@@ -109,6 +111,7 @@ function goldSignal(
     entry: direction === "WAIT" ? null : spotPrice.toFixed(2),
     stopLoss: stopLoss == null ? null : stopLoss.toFixed(2),
     takeProfit: takeProfit == null ? null : takeProfit.toFixed(2),
+    takeProfit2: takeProfit2 == null ? null : takeProfit2.toFixed(2),
     reason,
     updatedAt: new Date(marketTime).toISOString(),
   };
@@ -157,10 +160,12 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   }
   // Fixed requested signal levels. Pip size is instrument-specific.
   const slDistance = 100 * instrument.pip;
-  const tpDistance = 300 * instrument.pip;
+  const tp1Distance = 300 * instrument.pip;
+  const tp2Distance = 500 * instrument.pip;
   const decimals = instrument.decimals;
   const stopLoss = direction === "BUY" ? price - slDistance : direction === "SELL" ? price + slDistance : null;
-  const takeProfit = direction === "BUY" ? price + tpDistance : direction === "SELL" ? price - tpDistance : null;
+  const takeProfit = direction === "BUY" ? price + tp1Distance : direction === "SELL" ? price - tp1Distance : null;
+  const takeProfit2 = direction === "BUY" ? price + tp2Distance : direction === "SELL" ? price - tp2Distance : null;
   return {
     symbol,
     label: symbol === "XAU/USD" ? "Gold · live XAU/USD spot" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
@@ -170,6 +175,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
     entry: direction === "WAIT" ? null : price.toFixed(decimals),
     stopLoss: stopLoss == null ? null : stopLoss.toFixed(decimals),
     takeProfit: takeProfit == null ? null : takeProfit.toFixed(decimals),
+    takeProfit2: takeProfit2 == null ? null : takeProfit2.toFixed(decimals),
     reason,
     updatedAt: new Date(marketTime).toISOString(),
   };
@@ -184,7 +190,7 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
         return {
           symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
           direction: "WAIT" as const, confidence: 0, price: "Unavailable", entry: null,
-          stopLoss: null, takeProfit: null,
+          stopLoss: null, takeProfit: null, takeProfit2: null,
           reason: error instanceof Error ? error.message : "Market data unavailable.",
           updatedAt: null,
         };
