@@ -42,7 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (active) void load(s);
+      // Defer Supabase profile queries until the auth callback releases its lock.
+      setTimeout(() => { if (active) void load(s); }, 0);
     });
     supabase.auth.getSession()
       .then(({ data }) => { if (active) return load(data.session); })
