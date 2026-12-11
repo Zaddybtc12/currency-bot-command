@@ -69,7 +69,7 @@ function AccountManagementPage() {
     });
     if (insertError) setError(insertError.message);
     else {
-      setNotice("Your account-management request has been submitted.");
+      setNotice("Your request has been submitted. Please contact the admin through the official support channel to arrange account management and secure account access.");
       setForm({ ...blank, full_name: profile?.full_name ?? "" });
       await load();
     }
@@ -79,7 +79,7 @@ function AccountManagementPage() {
   return (
     <section className="mx-auto max-w-4xl space-y-6">
       <header><p className="text-sm font-medium text-primary">Personal trading support</p><h1 className="mt-1 text-3xl font-bold sm:text-4xl">Account Management</h1><p className="mt-2 text-sm text-muted-foreground">Submit your broker account details so the team can review your request.</p></header>
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><LockKeyhole className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" /><div><p className="font-semibold">Keep your trading credentials private</p><p className="mt-1 text-muted-foreground">This form does not ask for your MT5 password. Never submit your master password, email password or broker security codes. A request submission is not permission to access or trade your account.</p></div></div>
+      <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><LockKeyhole className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" /><div><p className="font-semibold">Important: contact the admin after submitting this form</p><p className="mt-1 text-muted-foreground">Once you submit your account details, contact the admin through the official support channel to arrange account management and any required access securely. Do not enter your MT5 password, email password or broker security codes in this form.</p></div></div>
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">{notice}</p>}
       <form onSubmit={submit} className="rounded-2xl glass p-5 sm:p-6">
