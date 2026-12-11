@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bot, Brain, Calculator, ChevronDown, GraduationCap, LineChart, LogIn, Radar, Shield, Sparkles, Target, TrendingUp, Users, Zap, Activity, Newspaper, Wallet } from "lucide-react";
+import { ArrowRight, Bot, Brain, Calculator, ChevronDown, GraduationCap, LineChart, LogIn, Radar, Shield, Sparkles, Target, TrendingUp, Users, Zap, Activity, Newspaper, Wallet, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CandleBackground } from "@/components/app/CandleBackground";
 import { SocialButtons } from "@/components/app/SocialIcons";
@@ -76,11 +76,12 @@ function Counter({ value, suffix }: { value: number; suffix: string }) {
 function Index() {
   const { user } = useAuth();
   const [open, setOpen] = useState<number | null>(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Logo />
+          <div className="flex items-center gap-3"><button type="button" aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="flex h-10 w-10 items-center justify-center rounded-xl glass text-foreground hover:bg-secondary/70">{menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button><Logo /></div>
           <div className="flex items-center gap-2">
             <div className="hidden sm:block"><SocialButtons /></div>
             {user ? (
@@ -94,6 +95,7 @@ function Index() {
           </div>
         </div>
       </header>
+      {menuOpen && <><button aria-label="Close navigation menu" className="fixed inset-0 z-40 bg-black/40" onClick={() => setMenuOpen(false)} /><nav className="fixed left-0 top-[65px] z-50 max-h-[calc(100vh-65px)] w-72 overflow-y-auto rounded-br-2xl border border-border bg-background/95 p-4 shadow-2xl backdrop-blur"><p className="mb-3 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Explore platform</p>{[{label:"Home",to:"/"},{label:"AI Trading Bots",to:"/bots"},{label:"Forex Signals",to:"/signals"},{label:"AI News Predictions",to:"/news"},{label:"Live AI",to:"/live-predictions"},{label:"Account Management",to:"/account-management"},{label:"Mentorship",to:"/mentorship"},{label:"Risk Calculator",to:"/risk-calculator"}].map((item) => <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-primary/10 hover:text-primary">{item.label}</Link>)}</nav></>}
 
       <div className="mx-auto max-w-6xl px-4 pt-3"><MarketTicker /><SeasonalGreeting /></div>
 
