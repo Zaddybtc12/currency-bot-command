@@ -45,7 +45,7 @@ function Login() {
         </div>
         <Button type="submit" variant="hero" size="xl" className="w-full" disabled={busy}>{busy && <Loader2 className="animate-spin" />}Log in</Button>
       </form>
-      <p className="mt-5 text-center text-sm text-muted-foreground">Don't have an account? <Link to="/register" className="text-primary hover:underline">Create one</Link></p>
+      <p className="mt-5 text-center text-sm text-muted-foreground">Don't have an account? <Link to="/register" className="text-primary hover:underline">Register with email and password</Link></p>
     </AuthCard>
   );
 }
