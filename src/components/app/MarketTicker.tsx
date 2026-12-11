@@ -49,32 +49,32 @@ export function MarketTicker() {
   }, []);
 
   return (
-    <section aria-label="Live market prices" className="mb-5 overflow-hidden rounded-2xl border border-border bg-card/80 shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-        <div className="flex items-center gap-2 text-sm font-semibold"><Activity className="h-4 w-4 text-primary" /> Live markets</div>
-        <div className="flex items-center gap-2 text-[10px] text-muted-foreground sm:text-xs">
-          <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>
-          {loading ? "Connecting…" : updatedAt ? "Updates every 15 sec" : "Waiting for quotes"}
+    <section aria-label="Live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/60">
+      <div className="flex items-center gap-2 border-b border-border/50 px-3 py-1">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-primary"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Live prices</span>
+        <span className="text-[9px] text-muted-foreground">{loading ? "Connecting…" : updatedAt ? "Market feed · updates every 15 sec" : "Waiting for quotes"}</span>
+      </div>
+      <div className="overflow-hidden py-1.5">
+        <div className="flex w-max animate-[marquee_48s_linear_infinite] hover:[animation-play-state:paused] motion-reduce:animate-none">
+          {[0, 1].map((copy) => (
+            <div key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center">
+              {MARKETS.map((market) => {
+                const quote = quotes[market.symbol];
+                const positive = (quote?.changePct ?? 0) >= 0;
+                return (
+                  <div key={market.symbol} className="flex min-w-[112px] items-center gap-2 border-r border-border/60 px-3">
+                    <span className="text-[10px] font-bold">{market.symbol}</span>
+                    <span className="font-mono text-[10px] font-semibold tabular-nums">{quote ? quote.price.toFixed(market.digits) : "—"}</span>
+                    <span className={`text-[9px] font-semibold tabular-nums ${quote ? (positive ? "text-emerald-500" : "text-red-500") : "text-muted-foreground"}`}>
+                      {quote ? `${positive ? "+" : ""}${quote.changePct.toFixed(2)}%` : "—"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
-      <div className="flex gap-3 overflow-x-auto px-3 py-3 [scrollbar-width:thin]">
-        {MARKETS.map((market) => {
-          const quote = quotes[market.symbol];
-          const positive = (quote?.changePct ?? 0) >= 0;
-          const stale = quote ? Date.now() - quote.marketTime > 15 * 60_000 : false;
-          return (
-            <div key={market.symbol} className="min-w-[132px] shrink-0 rounded-xl border border-border/70 bg-background/70 px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold tracking-wide">{market.symbol}</span><span className="text-xs">{market.mark}</span></div>
-              <p className="mt-2 font-mono text-sm font-bold tabular-nums">{quote ? quote.price.toFixed(market.digits) : "—"}</p>
-              <p className={`mt-1 flex items-center gap-1 text-[11px] font-semibold tabular-nums ${quote ? (positive ? "text-emerald-500" : "text-red-500") : "text-muted-foreground"}`}>
-                {quote ? <>{positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}{positive ? "+" : ""}{quote.changePct.toFixed(2)}%</> : "Quote unavailable"}
-              </p>
-              {quote && <p className={`mt-1 text-[9px] ${stale ? "text-amber-500" : "text-muted-foreground"}`}>{stale ? "Last market quote" : "Market feed"}</p>}
-            </div>
-          );
-        })}
-      </div>
-      <p className="px-4 pb-2 text-[10px] text-muted-foreground">Indicative market data · refreshes every 15 seconds · provider quotes may be delayed or unavailable when a market is closed.</p>
     </section>
   );
 }
@@ -87,17 +87,13 @@ export function SeasonalGreeting() {
   if (!inSeason) return null;
 
   return (
-    <section aria-label="Season's greetings" className="relative mb-5 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-r from-sky-950 via-blue-900 to-emerald-950 px-5 py-5 text-white shadow-lg sm:px-7">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-3 -top-8 text-7xl opacity-15">❄️</div>
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-16 text-5xl opacity-20">🎄</div>
-      <div className="relative flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-[0.22em] text-amber-200">✨ Season's Greetings ✨</p>
-          <h2 className="text-xl font-extrabold sm:text-2xl">Merry Christmas & Happy New Year!</h2>
-          <p className="mt-2 max-w-2xl text-sm text-blue-100">Wishing our Financial Elevation Academy community joy, growth and greater success in the year ahead. Thank you for being part of our journey.</p>
-        </div>
-        <div className="text-4xl" aria-hidden="true">🎁</div>
+    <section aria-label="Season's greetings" className="relative mb-4 flex min-h-10 items-center justify-center overflow-hidden rounded-lg border border-sky-300/20 bg-gradient-to-r from-slate-950 via-blue-950 to-slate-900 px-3 py-2 text-center text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: 12 }, (_, i) => (
+          <span key={i} className="snowflake absolute -top-3 text-sky-100/80" style={{ left: `${(i * 37 + 5) % 100}%`, animationDelay: `${(i % 6) * -0.8}s`, animationDuration: `${5 + (i % 4)}s` }}>❄</span>
+        ))}
       </div>
+      <p className="relative z-10 text-xs font-semibold tracking-wide sm:text-sm">Merry Christmas 2026 🎄 <span className="mx-1 text-sky-200">•</span> Happy New Year ✨</p>
     </section>
   );
 }
