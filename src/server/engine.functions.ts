@@ -78,9 +78,15 @@ export const controlBot = createServerFn({ method: "POST" })
         let bal = Number(bot.paper_balance);
         for (const t of open) {
           const pnl = tradePnl(t.side as "buy" | "sell", Number(t.entry_price), price, Number(t.lot_size), inst);
+          const { data: closedTrade, error: closeError } = await supabaseAdmin.from("trades")
+            .update({ status: "closed", exit_price: price, pnl, close_reason: "bot_stopped", closed_at: new Date().toISOString() })
+            .eq("id", t.id).eq("status", "open").select("id").maybeSingle();
+          if (closeError) throw closeError;
+          // Only credit a trade if this request actually closed it.
+          if (!closedTrade) continue;
           bal += pnl;
-          await supabaseAdmin.from("trades").update({ status: "closed", exit_price: price, pnl, close_reason: "bot_stopped", closed_at: new Date().toISOString() }).eq("id", t.id);
-          await supabaseAdmin.from("bot_logs").insert({ bot_id: bot.id, user_id: bot.user_id, level: "trade", message: `Closed ${t.side.toUpperCase()} ${bot.symbol} at ${price.toFixed(inst.decimals)} (bot stopped) · paper P/L ${pnl.toFixed(2)}` });
+          const { error: logError } = await supabaseAdmin.from("bot_logs").insert({ bot_id: bot.id, user_id: bot.user_id, level: "trade", message: `Closed ${t.side.toUpperCase()} ${bot.symbol} at ${price.toFixed(inst.decimals)} (bot stopped) · paper P/L ${pnl.toFixed(2)}` });
+          if (logError) throw logError;
         }
         await supabaseAdmin.from("bots").update({ paper_balance: bal }).eq("id", bot.id);
       }
@@ -105,10 +111,17 @@ export const closeTrade = createServerFn({ method: "POST" })
     const { tradePnl } = await import("@/lib/market");
     const pnl = tradePnl(t.side as "buy" | "sell", Number(t.entry_price), price, Number(t.lot_size), inst);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("trades").update({ status: "closed", exit_price: price, pnl, close_reason: "manual", closed_at: new Date().toISOString() }).eq("id", t.id).eq("status", "open");
-    const { data: bot } = await supabaseAdmin.from("bots").select("paper_balance").eq("id", t.bot_id).single();
-    if (bot) await supabaseAdmin.from("bots").update({ paper_balance: Number(bot.paper_balance) + pnl }).eq("id", t.bot_id);
-    await supabaseAdmin.from("bot_logs").insert({ bot_id: t.bot_id, user_id: t.user_id, level: "trade", message: `Manually closed ${t.side.toUpperCase()} ${t.symbol} at ${price.toFixed(inst.decimals)} · paper P/L ${pnl.toFixed(2)}` });
+    const { data: closedTrade, error: closeError } = await supabaseAdmin.from("trades")
+      .update({ status: "closed", exit_price: price, pnl, close_reason: "manual", closed_at: new Date().toISOString() })
+      .eq("id", t.id).eq("status", "open").select("id").maybeSingle();
+    if (closeError) throw closeError;
+    if (!closedTrade) return { ok: true, alreadyClosed: true };
+    const { data: bot, error: botError } = await supabaseAdmin.from("bots").select("paper_balance").eq("id", t.bot_id).single();
+    if (botError) throw botError;
+    const { error: balanceError } = await supabaseAdmin.from("bots").update({ paper_balance: Number(bot.paper_balance) + pnl }).eq("id", t.bot_id);
+    if (balanceError) throw balanceError;
+    const { error: logError } = await supabaseAdmin.from("bot_logs").insert({ bot_id: t.bot_id, user_id: t.user_id, level: "trade", message: `Manually closed ${t.side.toUpperCase()} ${t.symbol} at ${price.toFixed(inst.decimals)} · paper P/L ${pnl.toFixed(2)}` });
+    if (logError) throw logError;
     return { ok: true };
   });
 
