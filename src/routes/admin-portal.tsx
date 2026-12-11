@@ -47,6 +47,8 @@ function AdminPortal() {
   const [trades, setTrades] = useState<TradeRecord[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [recordSearch, setRecordSearch] = useState("");
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
@@ -110,6 +112,9 @@ function AdminPortal() {
 
   const pendingPayments = orders.filter((x) => x.status === "pending").length;
   const pendingRequests = requests.filter((x) => x.status === "pending").length;
+  const filteredUsers = users.filter((u) => [u.full_name,u.email,u.phone,u.country,u.id].some((v) => String(v || "").toLowerCase().includes(userSearch.toLowerCase())));
+  const filteredOrders = orders.filter((o) => [o.user_name,o.user_email,o.product_name,o.status,o.payment_method].some((v) => String(v || "").toLowerCase().includes(recordSearch.toLowerCase())));
+  const filteredTrades = trades.filter((t) => [t.symbol,t.side,t.status,users.find((u) => u.id === t.user_id)?.email].some((v) => String(v || "").toLowerCase().includes(recordSearch.toLowerCase())));
   const approvedRevenue = orders.filter((x) => x.status === "approved").reduce((sum, x) => sum + Number(x.amount || 0), 0);
   const pendingRevenue = orders.filter((x) => x.status === "pending").reduce((sum, x) => sum + Number(x.amount || 0), 0);
 
@@ -150,8 +155,9 @@ function AdminPortal() {
               {[{ label: "Registered users", value: users.length }, { label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Approved revenue", value: "$" + approvedRevenue.toFixed(2) }, { label: "Pending payment value", value: "$" + pendingRevenue.toFixed(2) }, { label: "Bots created", value: bots.length }, { label: "Trades recorded", value: trades.length }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
             </div>
             <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
-              <div className="mb-5 flex flex-wrap items-center gap-2"><Users className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Registered users</h3><span className="ml-auto text-sm text-slate-400">{users.length} shown</span><button onClick={() => { const rows = users.map((u) => [u.full_name,u.email,u.phone,u.country,u.created_at,u.id]); const csv = ["Name,Email,Phone,Country,Joined,User ID", ...rows.map((r) => r.map((v) => String(v || "").replace(/"/g, `""`)).map((v) => `"${v}"`).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "academy-users.csv"; a.click(); URL.revokeObjectURL(a.href); }} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Export users CSV</button></div>
-              {users.length === 0 ? <p className="text-sm text-slate-500">No user profiles found.</p> : <div className="space-y-3">{users.map((u) => {
+              <div className="mb-5 flex flex-wrap items-center gap-2"><Users className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Registered users</h3><span className="ml-auto text-sm text-slate-400">{filteredUsers.length} shown</span><button onClick={() => { const rows = users.map((u) => [u.full_name,u.email,u.phone,u.country,u.created_at,u.id]); const csv = ["Name,Email,Phone,Country,Joined,User ID", ...rows.map((r) => r.map((v) => String(v || "").replace(/"/g, `""`)).map((v) => `"${v}"`).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "academy-users.csv"; a.click(); URL.revokeObjectURL(a.href); }} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Export users CSV</button></div>
+              <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search name, email, phone, country or user ID" className="mb-4 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-sm outline-none focus:border-cyan-400" />
+              {filteredUsers.length === 0 ? <p className="text-sm text-slate-500">No matching user profiles found.</p> : <div className="space-y-3">{filteredUsers.map((u) => {
                 const admin = roles.some((role) => role.user_id === u.id && role.role === "admin");
                 return <article key={u.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{u.full_name || "Name not provided"}</p><p className="mt-1 text-sm text-cyan-200">{u.email || "No email"}</p><p className="mt-1 text-xs text-slate-400">Phone: {u.phone || "Not provided"} · Country: {u.country || "Not provided"}</p><p className="mt-1 text-xs text-slate-500">Joined: {new Date(u.created_at).toLocaleString()} · User ID: {u.id}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{admin ? "ADMIN" : "USER"}</span></div>
@@ -168,7 +174,8 @@ function AdminPortal() {
             </section>
             <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trade history</h3></div>
-              {trades.length === 0 ? <p className="text-sm text-slate-500">No trades recorded.</p> : <div className="space-y-3">{trades.map((trade) => {
+              <input value={recordSearch} onChange={(e) => setRecordSearch(e.target.value)} placeholder="Search symbol, side, status or owner email" className="mb-4 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-sm outline-none focus:border-cyan-400" />
+              {filteredTrades.length === 0 ? <p className="text-sm text-slate-500">No matching trades recorded.</p> : <div className="space-y-3">{filteredTrades.map((trade) => {
                 const owner = users.find((u) => u.id === trade.user_id);
                 return <article key={trade.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{trade.side.toUpperCase()} {trade.symbol} · {Number(trade.lot_size).toFixed(2)} lots</p><p className="mt-1 text-xs text-slate-400">{owner?.full_name || "Unknown user"} · {owner?.email || trade.user_id}</p><p className="mt-1 text-xs text-slate-500">Entry: {trade.entry_price} · Exit: {trade.exit_price ?? "Open"} · Opened: {new Date(trade.opened_at).toLocaleString()}</p></div><div className="text-right"><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{trade.status.toUpperCase()}</span><p className={`mt-2 text-sm font-semibold ${Number(trade.pnl ?? 0) >= 0 ? "text-emerald-300" : "text-red-300"}`}>{trade.pnl == null ? "P/L pending" : `${Number(trade.pnl) >= 0 ? "+" : ""}${Number(trade.pnl).toFixed(2)}`}</p></div></div></article>;
               })}</div>}
@@ -180,7 +187,8 @@ function AdminPortal() {
             <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Payment reviews</h3></div>
               <p className="mb-4 text-sm text-slate-400">Verify each transaction on its actual network before approving.</p>
-              {orders.length === 0 ? <p className="text-sm text-slate-500">No orders found.</p> : <div className="space-y-3">{orders.map((o) => <article key={o.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
+              <input value={recordSearch} onChange={(e) => setRecordSearch(e.target.value)} placeholder="Search customer, email, product or payment status" className="mb-4 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-sm outline-none focus:border-cyan-400" />
+              {filteredOrders.length === 0 ? <p className="text-sm text-slate-500">No matching orders found.</p> : <div className="space-y-3">{filteredOrders.map((o) => <article key={o.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
                 <div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{o.product_name} · ${Number(o.amount).toFixed(2)}</p><p className="mt-1 text-xs text-slate-400">{o.user_name || "Customer"} · {o.user_email || "No email"}</p><p className="mt-1 text-xs text-slate-500">{o.payment_method.toUpperCase()} · {new Date(o.created_at).toLocaleString()}</p></div><span className="h-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{o.status.toUpperCase()}</span></div>
                 <p className="mt-3 break-all rounded-lg bg-black/20 p-3 font-mono text-xs text-slate-300">{o.note || "No transaction reference."}</p>
                 {o.status === "pending" && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId === o.id} onClick={() => void changeStatus("orders", o.id, "approved")} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><CheckCircle2 className="h-5 w-5" />{busyId === o.id ? "Working…" : "APPROVE PAYMENT"}</button><button disabled={busyId === o.id} onClick={() => void changeStatus("orders", o.id, "rejected")} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-red-400/40 px-5 py-3 text-sm font-bold text-red-300 disabled:opacity-50"><XCircle className="h-5 w-5" />REJECT PAYMENT</button></div>}
