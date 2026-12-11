@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { LineChart, LockKeyhole, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/app/AppLayout";
-import { ProductCard, orderStatusFor } from "@/components/app/ProductCard";
+import { ProductCard, orderStatusFor, subscriptionFor } from "@/components/app/ProductCard";
 import { AdminPriceEditor } from "@/components/app/AdminPriceEditor";
 import { SIGNALS } from "@/lib/catalog";
 import { useAuth } from "@/hooks/useAuth";
