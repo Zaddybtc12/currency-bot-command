@@ -12,7 +12,7 @@ export const Route = createFileRoute("/news")({
   head: () => ({
     meta: [
       { title: "High-Impact Economic Calendar — Forex AI" },
-      { name: "description", content: "Live monthly calendar of high-impact economic news releases across major currencies." },
+      { name: "description", content: "Forex Factory high-impact economic calendar, including released and upcoming events for this month and next month." },
       { property: "og:title", content: "High-Impact Economic Calendar — Forex AI" },
       { property: "og:description", content: "Monthly high-impact economic events across currencies." },
     ],
@@ -42,10 +42,15 @@ function NewsPage() {
     if (user) {
       setSyncing(true);
       try {
-        await syncNewsEvents();
+        const syncResult = await syncNewsEvents();
+        if (syncResult.errors?.length) {
+          const message = syncResult.errors.join(" · ");
+          console.error("Forex Factory calendar sync issue:", message);
+          setError(`Forex Factory update issue: ${message}. Showing saved events where available.`);
+        }
       } catch (syncError) {
-        console.error("Monthly news calendar sync failed:", syncError);
-        if (manual) setError(syncError instanceof Error ? syncError.message : "Could not refresh the live calendar. Showing saved events.");
+        console.error("Forex Factory calendar sync failed:", syncError);
+        setError(syncError instanceof Error ? syncError.message : "Could not refresh the Forex Factory calendar. Showing saved events where available.");
       } finally {
         setSyncing(false);
       }
@@ -84,9 +89,9 @@ function NewsPage() {
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-primary">Forex AI · Live economic calendar</p>
+          <p className="text-sm font-medium text-primary">Forex AI · Forex Factory calendar</p>
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">High-Impact News Calendar</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">All high-impact economic releases across available currencies for the selected month, including past actuals and upcoming announcements.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Forex Factory high-impact releases only. Browse both this month and next month, with past releases and upcoming announcements.</p>
         </div>
         <button type="button" onClick={() => void load(true)} disabled={loading || syncing} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading || syncing ? "animate-spin" : ""}`} />Refresh calendar</button>
       </header>
@@ -138,7 +143,7 @@ function NewsPage() {
           </div>
         }
       </section>
-      <p className="text-center text-xs text-muted-foreground">The calendar syncs from the ForexFactory monthly feed when a signed-in user opens or refreshes this page, then checks for updates every 5 minutes. Times are shown in your device's local timezone. Market data can change; this calendar is informational, not financial advice.</p>
+      <p className="text-center text-xs text-muted-foreground">Source: Forex Factory monthly calendar feeds. The page syncs this month and next month when a signed-in user opens or refreshes it, and checks for updates every 5 minutes. Only High Impact events are stored and displayed. Times are shown in your device's local timezone. Market data can change; this calendar is informational, not financial advice.</p>
     </main>
   );
 }
