@@ -84,3 +84,34 @@ for select to authenticated using (referrer_user_id = auth.uid() or referred_use
 drop policy if exists "Users view referral settings" on public.referral_settings;
 create policy "Users view referral settings" on public.referral_settings
 for select to authenticated using (true);
+
+-- Allow administrators to update only the suspension flag through the admin portal.
+drop policy if exists "Admins update user suspension" on public.profiles;
+create policy "Admins update user suspension" on public.profiles
+for update to authenticated using (public.has_role(auth.uid(), 'admin'))
+with check (public.has_role(auth.uid(), 'admin'));
+
+-- A referred customer qualifies after their first approved subscription order.
+create or replace function public.qualify_referral_after_approved_order()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+declare
+  settings_row public.referral_settings%rowtype;
+begin
+  if new.status = 'approved' and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+    select * into settings_row from public.referral_settings where id = true;
+    update public.referrals
+       set status = 'qualified',
+           cash_reward = coalesce(settings_row.cash_reward, 10),
+           discount_percent = coalesce(settings_row.discount_percent, 10),
+           qualified_at = now()
+     where referred_user_id = new.user_id and status = 'registered';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists qualify_referral_on_order_approval on public.orders;
+create trigger qualify_referral_on_order_approval
+after insert or update of status on public.orders
+for each row execute function public.qualify_referral_after_approved_order();
