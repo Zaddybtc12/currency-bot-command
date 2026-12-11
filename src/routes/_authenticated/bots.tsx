@@ -31,7 +31,7 @@ function BotsPage() {
       {isAdmin && <AdminPriceEditor items={BOTS} prices={prices} />}
       <div className="grid gap-5 md:grid-cols-3">
         {BOTS.map((b) => (
-          <ProductCard key={b.id} {...b} price={prices[b.id] ?? b.price} status={orderStatusFor(orders, b.id)}
+          <ProductCard key={b.id} {...b} price={prices[b.id] ?? b.price} status={orderStatusFor(orders, b.id)} durationMonths={b.durationMonths} subscription={subscriptionFor(orders, b.id)}
             onBuy={() => navigate({ to: "/payment", search: { productId: b.id } })} />
         ))}
       </div>
