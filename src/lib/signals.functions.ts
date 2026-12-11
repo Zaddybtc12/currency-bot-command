@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fetchCandles, getInstrument, strategySignal, timeframeMs, type Candle } from "@/lib/market";
+import { fetchCandles, getInstrument, sma, strategySignal, timeframeMs, type Candle } from "@/lib/market";
 
-const WATCHLIST = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP", "US100"] as const;
+const WATCHLIST = ["XAU/USD", "BTC/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP", "US100"] as const;
 type SignalDirection = "BUY" | "SELL" | "WAIT";
 
 function atr(candles: Candle[], period = 14) {
@@ -20,17 +20,20 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   const fresh = Number.isFinite(marketTime) && now - marketTime <= interval * 3;
   const closed = candles.filter((c) => c.t + interval <= now);
   const last = closed.at(-1);
-  const sma = strategySignal("sma_cross", closed);
+  const closes = closed.map((c) => c.c);
+  const fastAverage = sma(closes, 9);
+  const slowAverage = sma(closes, 21);
+  const trend = fastAverage == null || slowAverage == null ? null : fastAverage > slowAverage ? "buy" : fastAverage < slowAverage ? "sell" : null;
   const breakout = strategySignal("breakout", closed);
   let direction: SignalDirection = "WAIT";
   let confidence = 0;
   let reason = fresh ? "No confirmed setup. Waiting for a closed-candle confirmation." : "Market feed is stale or closed; no new entry.";
   const range = atr(closed);
-  if (fresh && last && range && sma && sma === breakout) {
-    direction = sma === "buy" ? "BUY" : "SELL";
+  if (fresh && last && range && trend && trend === breakout) {
+    direction = trend === "buy" ? "BUY" : "SELL";
     confidence = 78;
-    reason = "15m SMA(9/21) crossover and 20-bar breakout agree on the last closed candle.";
-  } else if (fresh && last && sma && breakout && sma !== breakout) {
+    reason = "15m SMA(9/21) trend and 20-bar breakout agree on the last closed candle.";
+  } else if (fresh && last && trend && breakout && trend !== breakout) {
     reason = "The trend and breakout rules disagree. Waiting for alignment.";
   }
   // Fixed requested signal levels. Pip size is instrument-specific.
