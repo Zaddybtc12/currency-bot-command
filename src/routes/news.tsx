@@ -11,9 +11,9 @@ type NewsEvent = Database["public"]["Tables"]["news_events"]["Row"];
 export const Route = createFileRoute("/news")({
   head: () => ({
     meta: [
-      { title: "High-Impact Economic Calendar — Forex AI" },
+      { title: "High-Impact Economic Calendar — Financial Elevation Academy" },
       { name: "description", content: "Forex Factory high-impact economic calendar, including released and upcoming events for this month and next month." },
-      { property: "og:title", content: "High-Impact Economic Calendar — Forex AI" },
+      { property: "og:title", content: "High-Impact Economic Calendar — Financial Elevation Academy" },
       { property: "og:description", content: "Monthly high-impact economic events across currencies." },
     ],
   }),
@@ -89,7 +89,7 @@ function NewsPage() {
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-primary">Forex AI · Forex Factory calendar</p>
+          <p className="text-sm font-medium text-primary">Financial Elevation Academy · Forex Factory calendar</p>
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">High-Impact News Calendar</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Forex Factory high-impact releases only. Browse both this month and next month, with past releases and upcoming announcements.</p>
         </div>
@@ -143,7 +143,7 @@ function NewsPage() {
           </div>
         }
       </section>
-      <p className="text-center text-xs text-muted-foreground">Source: Forex Factory monthly calendar feeds. The page syncs this month and next month when a signed-in user opens or refreshes it, and checks for updates every 5 minutes. Only High Impact events are stored and displayed. Times are shown in your device's local timezone. Market data can change; this calendar is informational, not financial advice.</p>
+      <p className="text-center text-xs text-muted-foreground">Source: Forex Factory monthly calendar pages. The page syncs this month and next month when a signed-in user opens or refreshes it, and checks for updates every 5 minutes. Only High Impact events are stored and displayed. Times are shown in your device's local timezone. Market data can change; this calendar is informational, not financial advice.</p>
     </main>
   );
 }
