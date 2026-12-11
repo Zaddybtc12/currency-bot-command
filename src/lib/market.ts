@@ -115,7 +115,7 @@ export function goldScalpSignal(
   const priorRange = candles1m.slice(-7, -1);
   const recentHigh = Math.max(...priorRange.map((c) => c.h));
   const recentLow = Math.min(...priorRange.map((c) => c.l));
-  const trueRanges = candles1m.slice(-15).slice(1).map((c, i, a) => {
+  const trueRanges = candles1m.slice(-15).slice(1).map((c, i) => {
     const prev = candles1m.slice(-15)[i]!;
     return Math.max(c.h - c.l, Math.abs(c.h - prev.c), Math.abs(c.l - prev.c));
   });
