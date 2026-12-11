@@ -18,7 +18,7 @@ export function LiveSignalScanner() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Live market signals</h2></div>
-          <p className="mt-1 text-sm text-muted-foreground">15-minute scan with higher-timeframe confirmation · refreshes every 30 seconds · rule-based, not AI-generated</p>
+          <p className="mt-1 text-sm text-muted-foreground">15-minute scan with higher-timeframe confirmation · signals remain valid for 20 minutes · rule-based, not AI-generated</p>
         </div>
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error instanceof Error ? error.message : "Could not load live signals."}</p>}
