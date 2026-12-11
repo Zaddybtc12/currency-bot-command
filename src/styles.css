@@ -191,3 +191,7 @@
 
 @keyframes candles { from { transform: translate(0, -50%); } to { transform: translate(-50%, -50%); } }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+@keyframes snow-fall { 0% { transform: translateY(-8px) translateX(0) rotate(0deg); opacity: 0; } 12% { opacity: .8; } 88% { opacity: .8; } 100% { transform: translateY(58px) translateX(10px) rotate(180deg); opacity: 0; } }
+.snowflake { animation-name: snow-fall; animation-timing-function: linear; animation-iteration-count: infinite; }
+@media (prefers-reduced-motion: reduce) { .snowflake { animation: none; } }
