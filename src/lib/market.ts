@@ -14,6 +14,7 @@ export const INSTRUMENTS: Instrument[] = [
   { symbol: "XAG/USD", yahoo: "SI=F", pip: 0.01, pipValuePerLot: 50, decimals: 3 },
   { symbol: "US30", yahoo: "^DJI", pip: 1, pipValuePerLot: 1, decimals: 1 },
   { symbol: "NAS100", yahoo: "^NDX", pip: 1, pipValuePerLot: 1, decimals: 1 },
+  { symbol: "US100", yahoo: "^NDX", pip: 1, pipValuePerLot: 1, decimals: 1 },
 ];
 export const DXY_YAHOO = "DX-Y.NYB";
 export const getInstrument = (s: string) => INSTRUMENTS.find((i) => i.symbol === s);
