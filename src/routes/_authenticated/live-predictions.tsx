@@ -127,8 +127,8 @@ function LivePredictionsPage() {
                       <h3 className="mt-2 text-lg font-bold">{event.title}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">{new Date(event.event_time).toLocaleString()} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"}</p>
                     </div>
-                    <button type="button" onClick={() => void generate(event)} disabled={!canGenerate || busy === event.id || eventPredictions.length > 0} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
-                      <Sparkles className="h-4 w-4" />{busy === event.id ? "Generating…" : eventPredictions.length ? "Forecast available" : isAdmin ? "Generate / refresh AI" : "Generate AI forecast"}
+                    <button type="button" onClick={() => void generate(event)} disabled={!canGenerate || busy === event.id} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
+                      <Sparkles className="h-4 w-4" />{busy === event.id ? "Generating…" : eventPredictions.length ? (isAdmin ? "Refresh AI forecast" : "Forecast available") : isAdmin ? "Generate AI forecast" : "Generate AI forecast"}
                     </button>
                   </div>
 
