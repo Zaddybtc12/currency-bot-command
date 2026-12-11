@@ -2,24 +2,35 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PLAN_RULES, STRATEGIES, bestPlan, fetchQuote, getInstrument, DXY_YAHOO, INSTRUMENTS } from "@/lib/market";
 
+const BOT_PLAN_MONTHS: Record<string, number> = { "starter-bot": 1, "pro-bot": 4, "elite-bot": 12 };
+
+function botPlanExpiry(order: { product_id: string; created_at: string | null; activated_at?: string | null; expires_at?: string | null }) {
+  if (order.expires_at) {
+    const explicit = new Date(order.expires_at);
+    return Number.isNaN(explicit.getTime()) ? null : explicit;
+  }
+  const months = BOT_PLAN_MONTHS[order.product_id];
+  const startValue = order.activated_at ?? order.created_at;
+  if (!months || !startValue) return null;
+  const expiry = new Date(startValue);
+  if (Number.isNaN(expiry.getTime())) return null;
+  const day = expiry.getUTCDate();
+  expiry.setUTCDate(1);
+  expiry.setUTCMonth(expiry.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
+  expiry.setUTCDate(Math.min(day, lastDay));
+  return expiry;
+}
+
 async function planFor(supabase: { from: Function } & any, userId: string) {
-  const { data, error } = await supabase.from("orders").select("product_id, created_at")
+  const { data, error } = await supabase.from("orders")
+    .select("product_id, created_at, activated_at, expires_at")
     .eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
   if (error) throw new Error(`Could not verify your bot plan: ${error.message}`);
-  const durations: Record<string, number> = { "starter-bot": 1, "pro-bot": 4, "elite-bot": 12 };
-  const now = new Date();
-  const active = (data ?? []).filter((order: { product_id: string; created_at: string | null }) => {
-    const months = durations[order.product_id];
-    if (!months || !order.created_at) return false;
-    const start = new Date(order.created_at);
-    if (Number.isNaN(start.getTime())) return false;
-    const expiry = new Date(start);
-    const day = expiry.getUTCDate();
-    expiry.setUTCDate(1);
-    expiry.setUTCMonth(expiry.getUTCMonth() + months);
-    const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
-    expiry.setUTCDate(Math.min(day, lastDay));
-    return expiry > now;
+  const now = Date.now();
+  const active = (data ?? []).filter((order: { product_id: string; created_at: string | null; activated_at?: string | null; expires_at?: string | null }) => {
+    const expiry = botPlanExpiry(order);
+    return !!expiry && expiry.getTime() > now;
   });
   return bestPlan(active.map((order: { product_id: string }) => order.product_id));
 }
@@ -170,9 +181,49 @@ export const tickMyBots = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const activePlan = await planFor(context.supabase, context.userId);
     if (!activePlan) {
-      const { error: pauseError } = await context.supabase.from("bots").update({ status: "paused" }).eq("user_id", context.userId).eq("status", "running");
-      if (pauseError) throw new Error(pauseError.message);
-      return { ticked: 0, paused: true };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: expiringBots, error: botsReadError } = await supabaseAdmin.from("bots")
+        .select("*").eq("user_id", context.userId).in("status", ["running", "paused"]);
+      if (botsReadError) throw new Error(botsReadError.message);
+      // Stop the bots first so no further trades can be opened after subscription expiry.
+      const { error: stopError } = await supabaseAdmin.from("bots")
+        .update({ status: "stopped", last_error: "Subscription expired. Purchase a new bot plan to resume trading.", last_tick_at: null })
+        .eq("user_id", context.userId).in("status", ["running", "paused"]);
+      if (stopError) throw new Error(stopError.message);
+      for (const bot of expiringBots ?? []) {
+        const { data: openTrades, error: tradesError } = await supabaseAdmin.from("trades")
+          .select("*").eq("bot_id", bot.id).eq("status", "open");
+        if (tradesError) throw new Error(tradesError.message);
+        if (openTrades?.length) {
+          try {
+            const instrument = getInstrument(bot.symbol);
+            if (!instrument) continue;
+            const { price } = await fetchQuote(instrument.yahoo);
+            const { tradePnl } = await import("@/lib/market");
+            let balance = Number(bot.paper_balance);
+            for (const trade of openTrades) {
+              const pnl = tradePnl(trade.side as "buy" | "sell", Number(trade.entry_price), price, Number(trade.lot_size), instrument);
+              const { data: closed, error: closeError } = await supabaseAdmin.from("trades")
+                .update({ status: "closed", exit_price: price, pnl, close_reason: "subscription_expired", closed_at: new Date().toISOString() })
+                .eq("id", trade.id).eq("status", "open").select("id").maybeSingle();
+              if (closeError) throw closeError;
+              if (closed) balance += pnl;
+            }
+            const { error: balanceError } = await supabaseAdmin.from("bots").update({ paper_balance: balance }).eq("id", bot.id);
+            if (balanceError) throw balanceError;
+          } catch (closeError) {
+            await supabaseAdmin.from("bot_logs").insert({
+              bot_id: bot.id, user_id: context.userId, level: "warning",
+              message: `Subscription expired and bot was stopped, but open paper trades could not be closed because market data was unavailable: ${closeError instanceof Error ? closeError.message : "unknown error"}`,
+            });
+          }
+        }
+        await supabaseAdmin.from("bot_logs").insert({
+          bot_id: bot.id, user_id: context.userId, level: "info",
+          message: "Bot automatically stopped because the subscription expired. Purchase a new bot plan to resume.",
+        });
+      }
+      return { ticked: 0, stopped: true, planExpired: true };
     }
     const { data: bots, error: botsError } = await context.supabase.from("bots").select("*").eq("user_id", context.userId).eq("status", "running");
     if (botsError) throw new Error(botsError.message);
