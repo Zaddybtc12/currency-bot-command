@@ -9,7 +9,6 @@ import {
   tickMyBots,
 } from "@/lib/engine.functions";
 import { INSTRUMENTS, STRATEGIES } from "@/lib/market";
-import { LiveMarketChart } from "@/components/app/LiveMarketChart";
 
 type BotRow = {
   id: string;
