@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Activity, AlertCircle, CheckCircle2, LogOut, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { Activity, AlertCircle, CheckCircle2, LogOut, RefreshCw, ShieldCheck, XCircle, Users, Bot, Package } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -9,6 +9,11 @@ type Order = {
   product_name: string; product_type: string; amount: number | string;
   payment_method: string; note: string | null; status: string; created_at: string;
 };
+type UserProfile = { id: string; full_name: string; email: string; phone: string; country: string; created_at: string };
+type UserRole = { user_id: string; role: string };
+type BotRecord = { id: string; user_id: string; name: string; plan_id: string; symbol: string; strategy: string; status: string; mode: string; paper_balance: number | string; created_at: string };
+type TradeRecord = { id: string; user_id: string; bot_id: string; symbol: string; side: string; lot_size: number | string; entry_price: number | string; exit_price: number | string | null; pnl: number | string | null; status: string; opened_at: string; closed_at: string | null };
+type Product = { product_id: string; product_type: string; name: string; price: number | string; updated_at: string };
 type AccountRequest = {
   id: string; full_name: string; whatsapp_number: string; broker_name: string;
   trading_server: string; mt5_login_id: string; account_balance: number | string;
@@ -36,20 +41,35 @@ function AdminPortal() {
   const [notice, setNotice] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [requests, setRequests] = useState<AccountRequest[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [roles, setRoles] = useState<UserRole[]>([]);
+  const [bots, setBots] = useState<BotRecord[]>([]);
+  const [trades, setTrades] = useState<TradeRecord[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
     setError("");
-    const [o, r] = await Promise.all([
+    const [o, r, u, roleResult, b, t, p] = await Promise.all([
       supabase.from("orders").select("id,user_name,user_email,product_name,product_type,amount,payment_method,note,status,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("account_requests").select("id,full_name,whatsapp_number,broker_name,trading_server,mt5_login_id,account_balance,status,created_at").order("created_at", { ascending: false }).limit(100),
+      supabase.from("profiles").select("id,full_name,email,phone,country,created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("user_roles").select("user_id,role"),
+      supabase.from("bots").select("id,user_id,name,plan_id,symbol,strategy,status,mode,paper_balance,created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("trades").select("id,user_id,bot_id,symbol,side,lot_size,entry_price,exit_price,pnl,status,opened_at,closed_at").order("opened_at", { ascending: false }).limit(500),
+      supabase.from("products").select("product_id,product_type,name,price,updated_at").order("product_type"),
     ]);
-    if (o.error) setError(o.error.message);
-    else if (r.error) setError(r.error.message);
+    const failed = [o, r, u, roleResult, b, t, p].find((x) => x.error);
+    if (failed?.error) setError(failed.error.message);
     else {
       setOrders((o.data ?? []) as Order[]);
       setRequests((r.data ?? []) as AccountRequest[]);
+      setUsers((u.data ?? []) as UserProfile[]);
+      setRoles((roleResult.data ?? []) as UserRole[]);
+      setBots((b.data ?? []) as BotRecord[]);
+      setTrades((t.data ?? []) as TradeRecord[]);
+      setProducts((p.data ?? []) as Product[]);
     }
     setDataLoading(false);
   }, []);
@@ -84,7 +104,7 @@ function AdminPortal() {
 
   async function signOut() {
     await logout();
-    setOrders([]); setRequests([]);
+    setOrders([]); setRequests([]); setUsers([]); setRoles([]); setBots([]); setTrades([]); setProducts([]);
     navigate({ to: "/admin-portal" });
   }
 
@@ -125,8 +145,36 @@ function AdminPortal() {
             {error && <div role="alert" className="mb-5 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
             {notice && <div role="status" className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">{notice}</div>}
             <div className="mb-8 grid gap-4 sm:grid-cols-3">
-              {[{ label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
+              {[{ label: "Registered users", value: users.length }, { label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Bots created", value: bots.length }, { label: "Trades recorded", value: trades.length }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
             </div>
+            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-5 flex items-center gap-2"><Users className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Registered users</h3><span className="ml-auto text-sm text-slate-400">{users.length} shown</span></div>
+              {users.length === 0 ? <p className="text-sm text-slate-500">No user profiles found.</p> : <div className="space-y-3">{users.map((u) => {
+                const admin = roles.some((role) => role.user_id === u.id && role.role === "admin");
+                return <article key={u.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{u.full_name || "Name not provided"}</p><p className="mt-1 text-sm text-cyan-200">{u.email || "No email"}</p><p className="mt-1 text-xs text-slate-400">Phone: {u.phone || "Not provided"} · Country: {u.country || "Not provided"}</p><p className="mt-1 text-xs text-slate-500">Joined: {new Date(u.created_at).toLocaleString()} · User ID: {u.id}</p></div><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{admin ? "ADMIN" : "USER"}</span></div>
+                  <p className="mt-2 text-xs text-slate-400">Orders: {orders.filter((o) => o.user_email === u.email).length} · Bots: {bots.filter((bot) => bot.user_id === u.id).length} · Trades: {trades.filter((trade) => trade.user_id === u.id).length}</p>
+                </article>;
+              })}</div>}
+            </section>
+            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-5 flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trading bots</h3></div>
+              {bots.length === 0 ? <p className="text-sm text-slate-500">No bots found.</p> : <div className="space-y-3">{bots.map((b) => {
+                const owner = users.find((u) => u.id === b.user_id);
+                return <article key={b.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{b.name} · {b.symbol}</p><p className="mt-1 text-xs text-slate-400">{owner?.full_name || "Unknown user"} · {owner?.email || b.user_id}</p><p className="mt-1 text-xs text-slate-500">Plan: {b.plan_id} · Strategy: {b.strategy} · Mode: {b.mode} · Created: {new Date(b.created_at).toLocaleString()}</p><p className="mt-1 text-sm">Paper balance: ${Number(b.paper_balance).toFixed(2)}</p></div><span className="h-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{b.status.toUpperCase()}</span></div></article>;
+              })}</div>}
+            </section>
+            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trade history</h3></div>
+              {trades.length === 0 ? <p className="text-sm text-slate-500">No trades recorded.</p> : <div className="space-y-3">{trades.map((trade) => {
+                const owner = users.find((u) => u.id === trade.user_id);
+                return <article key={trade.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{trade.side.toUpperCase()} {trade.symbol} · {Number(trade.lot_size).toFixed(2)} lots</p><p className="mt-1 text-xs text-slate-400">{owner?.full_name || "Unknown user"} · {owner?.email || trade.user_id}</p><p className="mt-1 text-xs text-slate-500">Entry: {trade.entry_price} · Exit: {trade.exit_price ?? "Open"} · Opened: {new Date(trade.opened_at).toLocaleString()}</p></div><div className="text-right"><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{trade.status.toUpperCase()}</span><p className={`mt-2 text-sm font-semibold ${Number(trade.pnl ?? 0) >= 0 ? "text-emerald-300" : "text-red-300"}`}>{trade.pnl == null ? "P/L pending" : `${Number(trade.pnl) >= 0 ? "+" : ""}${Number(trade.pnl).toFixed(2)}`}</p></div></div></article>;
+              })}</div>}
+            </section>
+            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-5 flex items-center gap-2"><Package className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Products and plan prices</h3></div>
+              <div className="space-y-2">{products.map((p) => <div key={p.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0b192b] p-3"><div><p className="font-semibold">{p.name}</p><p className="text-xs text-slate-500">{p.product_type} · {p.product_id}</p></div><p className="font-bold">${Number(p.price).toFixed(2)}</p></div>)}</div>
+            </section>
             <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Payment reviews</h3></div>
               <p className="mb-4 text-sm text-slate-400">Verify each transaction on its actual network before approving.</p>
