@@ -231,6 +231,8 @@ export type Database = {
       orders: {
         Row: {
           amount: number
+          activated_at: string | null
+          expires_at: string | null
           created_at: string
           id: string
           note: string
@@ -246,6 +248,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount?: number
+          activated_at?: string | null
+          expires_at?: string | null
           created_at?: string
           id?: string
           note?: string
