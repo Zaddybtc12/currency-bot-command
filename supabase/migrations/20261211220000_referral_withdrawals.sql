@@ -58,7 +58,7 @@ begin
   select coalesce(sum(amount), 0)
     into reserved
     from public.referral_withdrawals
-   where user_id = requester and status in ('pending','approved');
+   where user_id = requester and status in ('pending','approved','paid');
 
   available := greatest(available - reserved, 0);
   if p_amount > available then
