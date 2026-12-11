@@ -418,6 +418,10 @@ export function BotEngine() {
                 </label>
               ))}
 
+              <div className="sm:col-span-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-3 text-sm text-muted-foreground">
+                Starting paper balance: <strong className="text-foreground">$20.00</strong>. This is simulated money, not a deposit.
+              </div>
+
               <div className="flex items-end">
                 <button
                   type="submit"
