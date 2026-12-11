@@ -1,3 +1,4 @@
+
 {
   "version": "7",
   "dialect": "postgresql",
@@ -21,6 +22,13 @@
       "version": "7",
       "when": 1796988492750,
       "tag": "0002_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796989000000,
+      "tag": "0003_lock_bot_mutations",
       "breakpoints": true
     }
   ]
