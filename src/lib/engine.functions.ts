@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PLAN_RULES, STRATEGIES, bestPlan, fetchQuote, getInstrument, DXY_YAHOO, INSTRUMENTS } from "@/lib/market";
 
 async function planFor(supabase: { from: Function } & any, userId: string) {
-  const { data, error } = await supabase.from("orders").select("product_id").eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
+  const { data, error } = await supabase.from("orders").select("product_id").eq("user_id", userId).eq("product_type", "bot").eq("status", "approved").gt("expires_at", new Date().toISOString());
   if (error) throw new Error(`Could not verify your bot plan: ${error.message}`);
   return bestPlan((data ?? []).map((r: { product_id: string }) => r.product_id));
 }
