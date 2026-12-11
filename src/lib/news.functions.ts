@@ -5,9 +5,55 @@ import { DXY_YAHOO, fetchQuote } from "@/lib/market";
 export const PREDICTION_PAIRS = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "DXY"] as const;
 const PAIR_YAHOO: Record<string, string> = { "XAU/USD": "GC=F", "EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "USDJPY=X", DXY: DXY_YAHOO };
 
-interface FFEvent { title: string; country: string; date: string; impact: string; forecast: string; previous: string; actual?: string }
+interface FFEvent {
+  title: string; country: string; date: string; impact: string;
+  forecast: string; previous: string; actual?: string;
+}
 
-/** Syncs Forex Factory high-impact events for the current and following calendar months. */
+function decodeCalendarText(value: string): string {
+  return value.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+
+function readCell(row: string, cell: string): string {
+  const pattern = new RegExp('<td[^>]*class=["\\'][^"\\']*calendar__' + cell + '[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/td>', "i");
+  const match = row.match(pattern);
+  return match ? decodeCalendarText(match[1]) : "";
+}
+
+function parseForexFactoryMonth(html: string, year: number, monthIndex: number): FFEvent[] {
+  const rows = html.match(/<tr\b[^>]*class=["'][^"']*calendar__row[^"']*["'][^>]*>[\s\S]*?<\/tr>/gi) ?? [];
+  const output: FFEvent[] = [];
+  let currentDate = "";
+  for (const row of rows) {
+    const datetime = row.match(/data-event-datetime=["']([^"']+)["']/i)?.[1]
+      ?? row.match(/data-datetime=["']([^"']+)["']/i)?.[1] ?? "";
+    const dateCell = readCell(row, "date");
+    if (dateCell) currentDate = dateCell;
+    let date = datetime;
+    if (!date && currentDate) {
+      const parsed = new Date(currentDate + " " + year);
+      if (Number.isFinite(parsed.getTime())) date = parsed.toISOString();
+    }
+    if (!date || !Number.isFinite(new Date(date).getTime())) continue;
+    const impactMarkup = row.match(/<td[^>]*class=["'][^"']*calendar__impact[^"']*["'][^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? "";
+    const impactTitle = impactMarkup.match(/title=["']([^"']+)["']/i)?.[1] ?? "";
+    if (!/ff-impact-red|impact-red|icon--ff-impact-red|high/i.test(impactMarkup + " " + impactTitle)) continue;
+    const titleMarkup = row.match(/<span[^>]*class=["'][^"']*calendar__event-title[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? "";
+    const title = decodeCalendarText(titleMarkup);
+    const country = readCell(row, "currency");
+    const eventDate = new Date(date);
+    if (!title || !country || eventDate.getFullYear() !== year || eventDate.getMonth() !== monthIndex) continue;
+    output.push({ title, country, date: eventDate.toISOString(), impact: "High",
+      forecast: readCell(row, "forecast"), previous: readCell(row, "previous"), actual: readCell(row, "actual") });
+  }
+  return output;
+}
+
+/** Syncs Forex Factory's official monthly calendar pages, preserving released and upcoming high-impact events. */
 export const syncNewsEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
@@ -16,73 +62,45 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     const months = [0, 1].map((offset) => new Date(now.getFullYear(), now.getMonth() + offset, 1));
     let total = 0;
     const errors: string[] = [];
-
     for (const month of months) {
       const year = month.getFullYear();
       const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = `ff_calendar_${year}-${monthNumber}`;
-      const { data: state, error: stateReadError } = await supabaseAdmin
-        .from("sync_state").select("synced_at").eq("key", monthKey).maybeSingle();
-      if (stateReadError) {
-        errors.push(`${year}-${monthNumber}: ${stateReadError.message}`);
-        continue;
-      }
+      const monthKey = "ff_calendar_" + year + "-" + monthNumber;
+      const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
+        .select("synced_at").eq("key", monthKey).maybeSingle();
+      if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
       if (state && Date.now() - new Date(state.synced_at).getTime() < 10 * 60_000) continue;
-
-      const feedName = month.getMonth() === now.getMonth() && year === now.getFullYear()
-        ? "ff_calendar_thismonth.json"
-        : "ff_calendar_nextmonth.json";
+      const monthSlug = month.toLocaleString("en-US", { month: "short" }).toLowerCase();
+      const calendarUrl = "https://www.forexfactory.com/calendar?month=" + monthSlug + "." + year;
       try {
-        const response = await fetch(`https://nfs.faireconomy.media/${feedName}`, {
-          headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          errors.push(`${year}-${monthNumber}: Forex Factory feed returned HTTP ${response.status}`);
+        const response = await fetch(calendarUrl, { headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; FinancialElevationAcademy/1.0)",
+          Accept: "text/html,application/xhtml+xml",
+        }, cache: "no-store" });
+        if (!response.ok) { errors.push(year + "-" + monthNumber + ": Forex Factory calendar returned HTTP " + response.status); continue; }
+        const html = await response.text();
+        if (!html.includes("calendar__row")) {
+          errors.push(year + "-" + monthNumber + ": Forex Factory returned no readable calendar rows (the page may be temporarily restricted)");
           continue;
         }
-        const payload = await response.json();
-        if (!Array.isArray(payload)) {
-          errors.push(`${year}-${monthNumber}: Forex Factory returned an invalid calendar format`);
-          continue;
-        }
-        const monthStart = month.getTime();
-        const nextMonthStart = new Date(year, month.getMonth() + 1, 1).getTime();
-        const rows = (payload as FFEvent[])
-          .filter((event) => event.impact === "High"
-            && typeof event.country === "string" && event.country.length > 0
-            && typeof event.title === "string" && event.title.length > 0
-            && Number.isFinite(new Date(event.date).getTime())
-            && new Date(event.date).getTime() >= monthStart
-            && new Date(event.date).getTime() < nextMonthStart)
-          .map((event) => ({
-            external_key: `${event.title}|${new Date(event.date).toISOString()}`,
-            title: event.title,
-            currency: event.country,
-            impact: "high",
-            event_time: new Date(event.date).toISOString(),
-            forecast: event.forecast ?? "",
-            previous: event.previous ?? "",
-            actual: event.actual ?? "",
-          }));
-
+        const events = parseForexFactoryMonth(html, year, month.getMonth());
+        const rows = events.map((event) => ({
+          external_key: event.title + "|" + event.date, title: event.title, currency: event.country,
+          impact: "high", event_time: event.date, forecast: event.forecast,
+          previous: event.previous, actual: event.actual ?? "",
+        }));
         if (rows.length) {
-          const { error: upsertError } = await supabaseAdmin
-            .from("news_events").upsert(rows, { onConflict: "external_key" });
-          if (upsertError) {
-            errors.push(`${year}-${monthNumber}: could not save events: ${upsertError.message}`);
-            continue;
-          }
+          const { error: upsertError } = await supabaseAdmin.from("news_events").upsert(rows, { onConflict: "external_key" });
+          if (upsertError) { errors.push(year + "-" + monthNumber + ": could not save events: " + upsertError.message); continue; }
         }
-        const { error: stateError } = await supabaseAdmin
-          .from("sync_state").upsert({ key: monthKey, synced_at: new Date().toISOString() });
-        if (stateError) errors.push(`${year}-${monthNumber}: could not record sync: ${stateError.message}`);
+        const { error: stateError } = await supabaseAdmin.from("sync_state")
+          .upsert({ key: monthKey, synced_at: new Date().toISOString() });
+        if (stateError) errors.push(year + "-" + monthNumber + ": could not record sync: " + stateError.message);
         else total += rows.length;
       } catch (error) {
-        errors.push(`${year}-${monthNumber}: ${error instanceof Error ? error.message : "calendar request failed"}`);
+        errors.push(year + "-" + monthNumber + ": " + (error instanceof Error ? error.message : "calendar request failed"));
       }
     }
-
     return { synced: errors.length === 0, count: total, errors };
   });
 
