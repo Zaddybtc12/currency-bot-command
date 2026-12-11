@@ -8,7 +8,7 @@ import type { Database } from "@/integrations/supabase/types";
 type Order = Pick<
   Database["public"]["Tables"]["orders"]["Row"],
   "id" | "user_name" | "user_email" | "product_name" | "product_type" |
-  "amount" | "payment_method" | "note" | "status" | "created_at" | "activated_at" | "expires_at"
+  "amount" | "payment_method" | "note" | "status" | "created_at"
 >;
 type AccountRequest = Pick<
   Database["public"]["Tables"]["account_requests"]["Row"],
@@ -41,7 +41,7 @@ function AdminPage() {
     const [orderResult, requestResult] = await Promise.all([
       supabase
         .from("orders")
-        .select("id,user_name,user_email,product_name,product_type,amount,payment_method,note,status,created_at,activated_at,expires_at")
+        .select("id,user_name,user_email,product_name,product_type,amount,payment_method,note,status,created_at")
         .order("created_at", { ascending: false })
         .limit(100),
       // Never fetch or render the stored MT5 investor password in the admin list.
@@ -153,7 +153,7 @@ function AdminPage() {
                   <div>
                     <h3 className="font-semibold">{order.product_name} · ${Number(order.amount).toFixed(2)}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{order.user_name || "Customer"} · {order.user_email}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{order.payment_method.toUpperCase()} · Submitted {new Date(order.created_at).toLocaleString()}</p>{order.activated_at && <p className="mt-1 text-xs text-muted-foreground">Activated: {new Date(order.activated_at).toLocaleString()}</p>}{order.expires_at && <p className="mt-1 text-xs text-muted-foreground">Expires: {new Date(order.expires_at).toLocaleString()}</p>}
+                    <p className="mt-1 text-xs text-muted-foreground">{order.payment_method.toUpperCase()} · Submitted {new Date(order.created_at).toLocaleString()}</p>
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${order.status === "approved" ? "bg-emerald-500/10 text-emerald-400" : order.status === "rejected" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>{order.status.toUpperCase()}</span>
                 </div>
