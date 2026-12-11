@@ -225,6 +225,33 @@ export function BotEngine() {
     }
   };
 
+  const convertPausedBotToGold = async (botId: string) => {
+    const { data: openTrades, error: tradesError } = await supabase
+      .from("trades")
+      .select("id")
+      .eq("bot_id", botId)
+      .eq("status", "open")
+      .limit(1);
+    if (tradesError) throw tradesError;
+    if (openTrades?.length) {
+      throw new Error("This bot still has an open trade. Close that trade before converting it to Gold.");
+    }
+
+    const { error: updateError } = await supabase
+      .from("bots")
+      .update({
+        symbol: "XAU/USD",
+        timeframe: "1m",
+        max_open_trades: 8,
+        status: "running",
+        last_error: null,
+        last_tick_at: null,
+      })
+      .eq("id", botId)
+      .eq("status", "paused");
+    if (updateError) throw updateError;
+  };
+
   const buttonClass =
     "rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -492,14 +519,29 @@ export function BotEngine() {
 
                   {bot.status === "paused" && (
                     <>
-                      <button
-                        type="button"
-                        className={`${buttonClass} text-emerald-400`}
-                        disabled={busy === bot.id}
-                        onClick={() => void perform(bot.id, () => controlBot({ data: { botId: bot.id, action: "resume" } }), "Bot resumed.")}
-                      >
-                        Resume
-                      </button>
+                      {bot.symbol !== "XAU/USD" ? (
+                        <button
+                          type="button"
+                          className={`${buttonClass} text-emerald-400`}
+                          disabled={busy === bot.id}
+                          onClick={() => void perform(
+                            bot.id,
+                            () => convertPausedBotToGold(bot.id),
+                            "Bot converted to XAU/USD Gold scalping: 1-minute chart, 8 positions. No open trades were changed.",
+                          )}
+                        >
+                          Convert to Gold & Start
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${buttonClass} text-emerald-400`}
+                          disabled={busy === bot.id}
+                          onClick={() => void perform(bot.id, () => controlBot({ data: { botId: bot.id, action: "resume" } }), "Bot resumed.")}
+                        >
+                          Resume
+                        </button>
+                      )}
                       <button
                         type="button"
                         className={`${buttonClass} text-red-400`}
