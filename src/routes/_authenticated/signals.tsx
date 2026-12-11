@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { LineChart, TrendingDown, TrendingUp } from "lucide-react";
+import { LineChart, LockKeyhole, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/app/AppLayout";
 import { ProductCard, orderStatusFor } from "@/components/app/ProductCard";
 import { AdminPriceEditor } from "@/components/app/AdminPriceEditor";
@@ -32,7 +32,14 @@ function SignalsPage() {
   return (
     <div>
       <PageHeader badge="Forex Signals" icon={LineChart} title="VIP Forex Signals" subtitle="High-probability signals with precise entries, stop losses and take profits." tone="accent" />
-      <LiveSignalScanner />
+      {subscribed ? <LiveSignalScanner /> : (
+        <section className="mt-8 rounded-2xl border border-primary/25 bg-card p-6 text-center">
+          <LockKeyhole className="mx-auto h-10 w-10 text-primary" />
+          <h2 className="mt-3 text-xl font-bold">VIP Live Signals — Paid Access</h2>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">Live entries, stop losses, and both take-profit targets are available only to customers with an approved signal payment. Submit payment and wait for administrator verification to unlock access.</p>
+          <button type="button" onClick={() => navigate({ to: "/payment", search: { productId: SIGNALS[0]!.id } })} className="mt-5 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground">Purchase signal access</button>
+        </section>
+      )}
       {isAdmin && <AdminPriceEditor items={SIGNALS} prices={prices} title="Admin — Edit signal prices" />}
       <div className="grid gap-5 md:grid-cols-3">
         {SIGNALS.map((s) => (
