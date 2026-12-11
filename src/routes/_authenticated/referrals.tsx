@@ -16,21 +16,21 @@ function ReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [trackingUnavailable, setTrackingUnavailable] = useState(false);
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true); setError("");
-    const [profileResult, referralResult, settingsResult] = await Promise.all([
-      (supabase as any).from("profiles").select("referral_code").eq("id", user.id).maybeSingle(),
+    // The referral code is deterministic and matches the database migration backfill.
+    // Generate it from the authenticated user ID so copying the link works even before migrations run.
+    setCode(user.id.replace(/-/g, "").slice(0, 10).toUpperCase());
+    const [referralResult, settingsResult] = await Promise.all([
       (supabase as any).from("referrals").select("id,referred_user_id,referral_code,status,cash_reward,discount_percent,created_at").eq("referrer_user_id", user.id).order("created_at", { ascending: false }),
       (supabase as any).from("referral_settings").select("cash_reward,discount_percent").eq("id", true).maybeSingle(),
     ]);
-    if (profileResult.error || referralResult.error || settingsResult.error) {
-      setError("Referral features are waiting for the database update. Please try again later.");
-    } else {
-      setCode(profileResult.data?.referral_code || "");
-      setReferrals((referralResult.data || []) as Referral[]);
-      if (settingsResult.data) { setCashReward(Number(settingsResult.data.cash_reward)); setDiscountPercent(Number(settingsResult.data.discount_percent)); }
-    }
+    setTrackingUnavailable(Boolean(referralResult.error));
+    setReferrals((referralResult.data || []) as Referral[]);
+    if (settingsResult.data) { setCashReward(Number(settingsResult.data.cash_reward)); setDiscountPercent(Number(settingsResult.data.discount_percent)); }
+    if (referralResult.error || settingsResult.error) setError("Your referral link is ready to copy. Referral tracking and reward settings will appear after the database update is applied.");
     setLoading(false);
   }, [user]);
   useEffect(() => { void load(); }, [load]);
@@ -56,7 +56,7 @@ function ReferralsPage() {
       </div>
       <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Friends invited</p><p className="mt-2 text-2xl font-bold">{referrals.length}</p></div><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Qualified referrals</p><p className="mt-2 text-2xl font-bold">{qualified}</p></div><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Current referral reward</p><p className="mt-2 text-2xl font-bold">${cashReward.toFixed(2)}</p><p className="text-xs text-muted-foreground">Plus {discountPercent}% subscription discount</p></div></div>
       <div className="rounded-2xl glass p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Your invited friends</h2><button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold"><RefreshCw className="h-3.5 w-3.5" />Refresh</button></div>
-        {referrals.length ? <div className="mt-4 space-y-3">{referrals.map((r) => <article key={r.id} className="rounded-xl border border-border p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">Referral · {r.referred_user_id.slice(0, 8)}</p><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{r.status}</span></div><p className="mt-2 text-xs text-muted-foreground">Joined {new Date(r.created_at).toLocaleDateString()} · Reward ${Number(r.cash_reward).toFixed(2)} · Discount {r.discount_percent}%</p></article>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-border p-6 text-center"><Users className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-2 text-sm text-muted-foreground">No friends have registered with your link yet. Share it to get started.</p></div>}
+        {trackingUnavailable ? <p className="mt-4 rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Referral tracking will appear here after the database update is applied. Your personal link is already available above.</p> : referrals.length ? <div className="mt-4 space-y-3">{referrals.map((r) => <article key={r.id} className="rounded-xl border border-border p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">Referral · {r.referred_user_id.slice(0, 8)}</p><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{r.status}</span></div><p className="mt-2 text-xs text-muted-foreground">Joined {new Date(r.created_at).toLocaleDateString()} · Reward ${Number(r.cash_reward).toFixed(2)} · Discount {r.discount_percent}%</p></article>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-border p-6 text-center"><Users className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-2 text-sm text-muted-foreground">No friends have registered with your link yet. Share it to get started.</p></div>}
       </div>
     </section>
   );
