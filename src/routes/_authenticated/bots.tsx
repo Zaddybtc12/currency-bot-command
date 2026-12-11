@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Bot } from "lucide-react";
 import { PageHeader } from "@/components/app/AppLayout";
-import { ProductCard, orderStatusFor } from "@/components/app/ProductCard";
+import { ProductCard, orderStatusFor, subscriptionFor } from "@/components/app/ProductCard";
 import { AdminPriceEditor } from "@/components/app/AdminPriceEditor";
 import { BotEngine } from "@/components/app/BotEngine";
 import { LiveMarketChart } from "@/components/app/LiveMarketChart";
