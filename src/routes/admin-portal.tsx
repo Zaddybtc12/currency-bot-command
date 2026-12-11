@@ -151,6 +151,14 @@ function AdminPortal() {
             </div>
             {error && <div role="alert" className="mb-5 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
             {notice && <div role="status" className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">{notice}</div>}
+            <nav aria-label="Admin sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <a href="#registered-users" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Users</a>
+              <a href="#financial-overview" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Finance</a>
+              <a href="#subscription-records" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Subscriptions</a>
+              <a href="#bot-monitoring" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Bots & Trades</a>
+              <a href="#payment-reviews" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Payments</a>
+              <a href="#account-requests" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Support requests</a>
+            </nav>
             <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[{ label: "Registered users", value: users.length }, { label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Approved revenue", value: "$" + approvedRevenue.toFixed(2) }, { label: "Pending payment value", value: "$" + pendingRevenue.toFixed(2) }, { label: "Bots created", value: bots.length }, { label: "Trades recorded", value: trades.length }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
             </div>
@@ -165,14 +173,14 @@ function AdminPortal() {
                 </article>;
               })}</div>}
             </section>
-            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+            <section id="bot-monitoring" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trading bots</h3></div>
               {bots.length === 0 ? <p className="text-sm text-slate-500">No bots found.</p> : <div className="space-y-3">{bots.map((b) => {
                 const owner = users.find((u) => u.id === b.user_id);
                 return <article key={b.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{b.name} · {b.symbol}</p><p className="mt-1 text-xs text-slate-400">{owner?.full_name || "Unknown user"} · {owner?.email || b.user_id}</p><p className="mt-1 text-xs text-slate-500">Plan: {b.plan_id} · Strategy: {b.strategy} · Mode: {b.mode} · Created: {new Date(b.created_at).toLocaleString()}</p><p className="mt-1 text-sm">Paper balance: ${Number(b.paper_balance).toFixed(2)}</p></div><span className="h-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{b.status.toUpperCase()}</span></div></article>;
               })}</div>}
             </section>
-            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+            <section className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Trade history</h3></div>
               <input value={recordSearch} onChange={(e) => setRecordSearch(e.target.value)} placeholder="Search symbol, side, status or owner email" className="mb-4 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-sm outline-none focus:border-cyan-400" />
               {filteredTrades.length === 0 ? <p className="text-sm text-slate-500">No matching trades recorded.</p> : <div className="space-y-3">{filteredTrades.map((trade) => {
@@ -180,11 +188,16 @@ function AdminPortal() {
                 return <article key={trade.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4"><div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{trade.side.toUpperCase()} {trade.symbol} · {Number(trade.lot_size).toFixed(2)} lots</p><p className="mt-1 text-xs text-slate-400">{owner?.full_name || "Unknown user"} · {owner?.email || trade.user_id}</p><p className="mt-1 text-xs text-slate-500">Entry: {trade.entry_price} · Exit: {trade.exit_price ?? "Open"} · Opened: {new Date(trade.opened_at).toLocaleString()}</p></div><div className="text-right"><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{trade.status.toUpperCase()}</span><p className={`mt-2 text-sm font-semibold ${Number(trade.pnl ?? 0) >= 0 ? "text-emerald-300" : "text-red-300"}`}>{trade.pnl == null ? "P/L pending" : `${Number(trade.pnl) >= 0 ? "+" : ""}${Number(trade.pnl).toFixed(2)}`}</p></div></div></article>;
               })}</div>}
             </section>
-            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+            <section id="subscription-records" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+              <div className="mb-4 flex items-center gap-2"><Package className="h-5 w-5 text-cyan-300"/><h3 className="text-xl font-bold">Subscription purchase records</h3></div>
+              <p className="mb-4 text-sm text-slate-400">Approved subscription orders are shown here as purchase records. The current order data does not expose a reliable activation or expiry date, so this panel does not label them active or expired.</p>
+              {orders.filter((o) => o.status === "approved").length === 0 ? <p className="text-sm text-slate-500">No approved subscription purchases found.</p> : <div className="space-y-2">{orders.filter((o) => o.status === "approved").map((o) => <article key={o.id} className="rounded-lg border border-white/10 bg-[#0b192b] p-3"><p className="font-semibold">{o.product_name} · ${Number(o.amount).toFixed(2)}</p><p className="mt-1 text-xs text-slate-400">{o.user_name || "Customer"} · {o.user_email} · Purchased {new Date(o.created_at).toLocaleString()}</p></article>)}</div>}
+            </section>
+            <section id="financial-overview" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Package className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Products and plan prices</h3></div>
               <div className="space-y-2">{products.map((p) => <div key={p.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0b192b] p-3"><div><p className="font-semibold">{p.name}</p><p className="text-xs text-slate-500">{p.product_type} · {p.product_id}</p></div><p className="font-bold">${Number(p.price).toFixed(2)}</p></div>)}</div>
             </section>
-            <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+            <section id="payment-reviews" className="mb-8 scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <div className="mb-5 flex items-center gap-2"><Activity className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Payment reviews</h3></div>
               <p className="mb-4 text-sm text-slate-400">Verify each transaction on its actual network before approving.</p>
               <input value={recordSearch} onChange={(e) => setRecordSearch(e.target.value)} placeholder="Search customer, email, product or payment status" className="mb-4 w-full rounded-lg border border-white/15 bg-[#0b192b] px-3 py-3 text-sm outline-none focus:border-cyan-400" />
@@ -194,7 +207,7 @@ function AdminPortal() {
                 {o.status === "pending" && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId === o.id} onClick={() => void changeStatus("orders", o.id, "approved")} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-bold text-white disabled:opacity-50"><CheckCircle2 className="h-5 w-5" />{busyId === o.id ? "Working…" : "APPROVE PAYMENT"}</button><button disabled={busyId === o.id} onClick={() => void changeStatus("orders", o.id, "rejected")} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-red-400/40 px-5 py-3 text-sm font-bold text-red-300 disabled:opacity-50"><XCircle className="h-5 w-5" />REJECT PAYMENT</button></div>}
               </article>)}</div>}
             </section>
-            <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
+            <section id="account-requests" className="rounded-2xl scroll-mt-24 border border-white/10 bg-white/[0.04] p-5 sm:p-7">
               <h3 className="mb-5 text-xl font-bold">Account-management requests</h3>
               {requests.length === 0 ? <p className="text-sm text-slate-500">No account requests found.</p> : <div className="space-y-3">{requests.map((r) => <article key={r.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
                 <div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">{r.full_name} · {r.broker_name}</p><p className="mt-1 text-xs text-slate-400">WhatsApp: {r.whatsapp_number}</p><p className="mt-1 text-xs text-slate-400">Server: {r.trading_server} · Login: {r.mt5_login_id}</p><p className="mt-1 text-xs text-slate-500">Balance: ${Number(r.account_balance).toFixed(2)}</p></div><span className="h-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{r.status.toUpperCase()}</span></div>
