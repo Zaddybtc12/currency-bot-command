@@ -4,13 +4,9 @@ import { PLAN_RULES, STRATEGIES, bestPlan, fetchQuote, getInstrument, DXY_YAHOO,
 
 const BOT_PLAN_MONTHS: Record<string, number> = { "starter-bot": 1, "pro-bot": 4, "elite-bot": 12 };
 
-function botPlanExpiry(order: { product_id: string; created_at: string | null; activated_at?: string | null; expires_at?: string | null }) {
-  if (order.expires_at) {
-    const explicit = new Date(order.expires_at);
-    return Number.isNaN(explicit.getTime()) ? null : explicit;
-  }
+function botPlanExpiry(order: { product_id: string; created_at: string | null }) {
   const months = BOT_PLAN_MONTHS[order.product_id];
-  const startValue = order.activated_at ?? order.created_at;
+  const startValue = order.created_at;
   if (!months || !startValue) return null;
   const expiry = new Date(startValue);
   if (Number.isNaN(expiry.getTime())) return null;
@@ -24,11 +20,11 @@ function botPlanExpiry(order: { product_id: string; created_at: string | null; a
 
 async function planFor(supabase: { from: Function } & any, userId: string) {
   const { data, error } = await supabase.from("orders")
-    .select("product_id, created_at, activated_at, expires_at")
+    .select("product_id, created_at")
     .eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
   if (error) throw new Error(`Could not verify your bot plan: ${error.message}`);
   const now = Date.now();
-  const active = (data ?? []).filter((order: { product_id: string; created_at: string | null; activated_at?: string | null; expires_at?: string | null }) => {
+  const active = (data ?? []).filter((order: { product_id: string; created_at: string | null }) => {
     const expiry = botPlanExpiry(order);
     return !!expiry && expiry.getTime() > now;
   });
