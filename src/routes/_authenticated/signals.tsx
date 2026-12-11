@@ -8,6 +8,7 @@ import { SIGNALS } from "@/lib/catalog";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyOrders, usePrices } from "@/hooks/useStore";
 import { supabase } from "@/integrations/supabase/client";
+import { LiveSignalScanner } from "@/components/app/LiveSignalScanner";
 
 export const Route = createFileRoute("/_authenticated/signals")({
   head: () => ({ meta: [
@@ -31,6 +32,7 @@ function SignalsPage() {
   return (
     <div>
       <PageHeader badge="Forex Signals" icon={LineChart} title="VIP Forex Signals" subtitle="High-probability signals with precise entries, stop losses and take profits." tone="accent" />
+      <LiveSignalScanner />
       {isAdmin && <AdminPriceEditor items={SIGNALS} prices={prices} title="Admin — Edit signal prices" />}
       <div className="grid gap-5 md:grid-cols-3">
         {SIGNALS.map((s) => (
