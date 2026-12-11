@@ -160,8 +160,8 @@ function AdminPage() {
                 <p className="mt-3 break-all rounded-lg bg-background/50 p-3 font-mono text-xs">{order.note || "No transaction reference supplied."}</p>
                 {order.status === "pending" && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" disabled={busy === order.id} onClick={() => void updateOrder(order.id, "approved")} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />Approve payment</button>
-                    <button type="button" disabled={busy === order.id} onClick={() => void updateOrder(order.id, "rejected")} className="inline-flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-xs font-semibold text-red-400 disabled:opacity-50"><XCircle className="h-4 w-4" />Reject</button>
+                    <button type="button" disabled={busy === order.id} onClick={() => void updateOrder(order.id, "approved")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-5 w-5" />{busy === order.id ? "Processing…" : "APPROVE PAYMENT"}</button>
+                    <button type="button" disabled={busy === order.id} onClick={() => void updateOrder(order.id, "rejected")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-red-500/50 px-5 py-3 text-sm font-bold text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"><XCircle className="h-5 w-5" />{busy === order.id ? "Processing…" : "REJECT PAYMENT"}</button>
                   </div>
                 )}
               </article>
