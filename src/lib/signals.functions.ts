@@ -183,7 +183,17 @@ async function scan(symbol: typeof WATCHLIST[number]) {
 
 export const scanLiveSignals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const { data: approvedSignalOrder, error: accessError } = await context.supabase
+      .from("orders")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("product_type", "signal")
+      .eq("status", "approved")
+      .limit(1)
+      .maybeSingle();
+    if (accessError) throw new Error("Could not verify your signal subscription.");
+    if (!approvedSignalOrder) throw new Error("VIP signals are locked. Complete payment and wait for administrator approval.");
     const results = await Promise.all(WATCHLIST.map(async (symbol) => {
       try { return await scan(symbol); }
       catch (error) {
