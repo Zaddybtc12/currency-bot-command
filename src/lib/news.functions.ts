@@ -20,12 +20,12 @@ function decodeCalendarText(value: string): string {
 
 function readCell(row: string, cell: string): string {
   // Match the class token regardless of HTML attribute order or quoting.
-  const cells = row.match(/<td\\b[^>]*>[\\s\\S]*?<\\/td>/gi) ?? [];
+  const cells = row.match(/<td\b[^>]*>[\s\S]*?<\/td>/gi) ?? [];
   for (const markup of cells) {
-    const attrs = markup.match(/^<td\\b([^>]*)>/i)?.[1] ?? "";
+    const attrs = markup.match(/^<td\b([^>]*)>/i)?.[1] ?? "";
     const className = attrs.match(/class=["']([^"']+)["']/i)?.[1] ?? "";
-    if (className.split(/\\s+/).includes("calendar__" + cell)) {
-      return decodeCalendarText(markup.replace(/^<td\\b[^>]*>/i, "").replace(/<\\/td>$/i, ""));
+    if (className.split(/\s+/).includes("calendar__" + cell)) {
+      return decodeCalendarText(markup.replace(/^<td\b[^>]*>/i, "").replace(/<\/td>$/i, ""));
     }
   }
   return "";
@@ -53,9 +53,9 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   // Prefer the visible Forex Factory clock when present. Some calendar responses
   // expose a midnight placeholder in data-event-datetime even though the row has
   // the real scheduled time in its time cell.
-  const visibleClock = fallbackTime.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)/i);
+  const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
   if (visibleClock) {
-    const isoDate = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+    const isoDate = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
     let eventYear = year;
     let eventMonth = monthIndex;
     let eventDay = 0;
@@ -80,17 +80,17 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   }
   if (raw) {
     // Preserve explicit UTC offsets supplied by Forex Factory.
-    if (/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)) {
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
       const timestamp = new Date(raw);
       return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
     }
     // Offset-free ISO date/time values are calendar-local, not server-local.
-    const iso = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/);
     if (iso) return localCalendarTimeToIso(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]));
   }
-  const dateMatch = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
-  const dayText = dateMatch ? Number(dateMatch[3]) : Number(fallbackTime.match(/(?:^|\\s)(\\d{1,2})(?:st|nd|rd|th)?(?:\\s|$)/i)?.[1]);
-  const clock = fallbackTime.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)/i);
+  const dateMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dayText = dateMatch ? Number(dateMatch[3]) : Number(fallbackTime.match(/(?:^|\s)(\d{1,2})(?:st|nd|rd|th)?(?:\s|$)/i)?.[1]);
+  const clock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
   if (!dayText || !clock) return null;
   let hour = Number(clock[1]) % 12;
   if (clock[3].toLowerCase() === "pm") hour += 12;
