@@ -9,6 +9,7 @@ import {
   tickMyBots,
 } from "@/lib/engine.functions";
 import { INSTRUMENTS, STRATEGIES } from "@/lib/market";
+import { LiveMarketChart } from "@/components/app/LiveMarketChart";
 
 type BotRow = {
   id: string;
@@ -225,7 +226,7 @@ export function BotEngine() {
   }
 
   return (
-    <section className="mt-10 space-y-6">
+    <section className="mt-10 space-y-6">\n      <LiveMarketChart />
       <div className="rounded-2xl glass p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
