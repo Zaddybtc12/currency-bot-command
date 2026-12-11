@@ -125,7 +125,7 @@ function LivePredictionsPage() {
                     <div>
                       <div className="flex flex-wrap gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{event.currency}</span><span className="rounded-md bg-red-500/10 px-2 py-1 text-xs font-bold text-red-400">{event.impact.toUpperCase()} IMPACT</span></div>
                       <h3 className="mt-2 text-lg font-bold">{event.title}</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">{new Date(event.event_time).toLocaleString()} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{new Date(event.event_time).toLocaleString()} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"} · Actual {event.actual || "Pending"}</p>
                     </div>
                     <button type="button" onClick={() => void generate(event)} disabled={!canGenerate || busy === event.id} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
                       <Sparkles className="h-4 w-4" />{busy === event.id ? "Generating…" : eventPredictions.length ? (isAdmin ? "Refresh AI forecast" : "Forecast available") : isAdmin ? "Generate AI forecast" : "Generate AI forecast"}
@@ -146,8 +146,8 @@ function LivePredictionsPage() {
                             {[["Current", prediction.current_price == null ? "—" : String(prediction.current_price)], ["Entry zone", prediction.entry_zone], ["Stop loss", prediction.stop_loss], ["TP 1", prediction.tp1], ["TP 2", prediction.tp2], ["TP 3", prediction.tp3]].map(([label, value]) => <div key={label} className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">{label}</p><p className="mt-1 break-words font-semibold">{value || "—"}</p></div>)}
                           </div>
                           <div className="mt-4 space-y-3 text-sm">
-                            <div><p className="font-semibold">Macro analysis</p><p className="mt-1 text-muted-foreground">{prediction.macro_analysis}</p></div>
-                            <div><p className="font-semibold">Market sentiment</p><p className="mt-1 text-muted-foreground">{prediction.market_sentiment}</p></div>
+                            <div><p className="font-semibold">Economic outcome forecast (beat / miss / in line)</p><p className="mt-1 text-muted-foreground">{prediction.macro_analysis}</p></div>
+                            <div><p className="font-semibold">Expected market reaction</p><p className="mt-1 text-muted-foreground">{prediction.market_sentiment}</p></div>
                             <div><p className="font-semibold">Technical analysis</p><p className="mt-1 text-muted-foreground">{prediction.technical_analysis}</p></div>
                             <div><p className="font-semibold">Risk analysis</p><p className="mt-1 text-muted-foreground">{prediction.risk_analysis}</p></div>
                           </div>
