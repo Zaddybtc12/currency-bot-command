@@ -50,6 +50,34 @@ function localCalendarTimeToIso(year: number, monthIndex: number, day: number, h
 
 function parseCalendarDateTime(value: string, year: number, monthIndex: number, fallbackTime: string): string | null {
   const raw = value.trim();
+  // Prefer the visible Forex Factory clock when present. Some calendar responses
+  // expose a midnight placeholder in data-event-datetime even though the row has
+  // the real scheduled time in its time cell.
+  const visibleClock = fallbackTime.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)/i);
+  if (visibleClock) {
+    const isoDate = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+    let eventYear = year;
+    let eventMonth = monthIndex;
+    let eventDay = 0;
+    if (isoDate) {
+      eventYear = Number(isoDate[1]);
+      eventMonth = Number(isoDate[2]) - 1;
+      eventDay = Number(isoDate[3]);
+    } else {
+      const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
+      const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
+      if (Number.isFinite(parsedDate.getTime())) {
+        eventYear = parsedDate.getUTCFullYear();
+        eventMonth = parsedDate.getUTCMonth();
+        eventDay = parsedDate.getUTCDate();
+      }
+    }
+    if (eventDay) {
+      let hour = Number(visibleClock[1]) % 12;
+      if (visibleClock[3].toLowerCase() === "pm") hour += 12;
+      return localCalendarTimeToIso(eventYear, eventMonth, eventDay, hour, Number(visibleClock[2] ?? 0));
+    }
+  }
   if (raw) {
     // Preserve explicit UTC offsets supplied by Forex Factory.
     if (/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)) {
