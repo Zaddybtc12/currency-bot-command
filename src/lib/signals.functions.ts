@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchCandles, getInstrument, strategySignal, timeframeMs, type Candle } from "@/lib/market";
 
-const WATCHLIST = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP"] as const;
+const WATCHLIST = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP", "US100"] as const;
 type SignalDirection = "BUY" | "SELL" | "WAIT";
 
 function atr(candles: Candle[], period = 14) {
@@ -33,13 +33,15 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   } else if (fresh && last && sma && breakout && sma !== breakout) {
     reason = "The trend and breakout rules disagree. Waiting for alignment.";
   }
-  const distance = range ? range * 1.5 : 0;
+  // Fixed requested signal levels. Pip size is instrument-specific.
+  const slDistance = 100 * instrument.pip;
+  const tpDistance = 300 * instrument.pip;
   const decimals = instrument.decimals;
-  const stopLoss = direction === "BUY" ? price - distance : direction === "SELL" ? price + distance : null;
-  const takeProfit = direction === "BUY" ? price + distance * 2 : direction === "SELL" ? price - distance * 2 : null;
+  const stopLoss = direction === "BUY" ? price - slDistance : direction === "SELL" ? price + slDistance : null;
+  const takeProfit = direction === "BUY" ? price + tpDistance : direction === "SELL" ? price - tpDistance : null;
   return {
     symbol,
-    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : "Major forex pair",
+    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
     direction,
     confidence,
     price: price.toFixed(decimals),
@@ -57,7 +59,7 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
       try { return await scan(symbol); }
       catch (error) {
         return {
-          symbol, label: symbol === "XAU/USD" ? "Gold" : "Major forex pair",
+          symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
           direction: "WAIT" as const, confidence: 0, price: "Unavailable",
           stopLoss: null, takeProfit: null,
           reason: error instanceof Error ? error.message : "Market data unavailable.",
