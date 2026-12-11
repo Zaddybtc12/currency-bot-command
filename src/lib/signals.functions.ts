@@ -38,6 +38,7 @@ function goldSignal(
   spotPrice: number,
   marketTime: number,
   candlesTime: number,
+  hourlyTime: number,
 ) {
   const closes15 = bars15.map((c) => c.c);
   const closes1h = bars1h.map((c) => c.c);
@@ -47,7 +48,7 @@ function goldSignal(
   const range = atr(bars15);
   const last = bars15.at(-1);
   const now = Date.now();
-  const fresh = now - marketTime <= 120_000 && now - candlesTime <= timeframeMs("15m") * 3;
+  const fresh = now - marketTime <= 120_000 && now - candlesTime <= timeframeMs("15m") * 3 && now - hourlyTime <= timeframeMs("1h") * 3;
   let direction: SignalDirection = "WAIT";
   let score = 0;
   let reason = "No confirmed Gold retest. Waiting for a closed 15-minute candle.";
@@ -126,7 +127,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
     const now = Date.now();
     const bars15 = closedBars(fifteenMinute.candles, "15m", now);
     const bars1h = closedBars(hourly.candles, "1h", now);
-    return goldSignal(bars15, bars1h, liveQuote.price, liveQuote.marketTime, fifteenMinute.marketTime);
+    return goldSignal(bars15, bars1h, liveQuote.price, liveQuote.marketTime, fifteenMinute.marketTime, hourly.marketTime);
   }
   const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
   const price = candlePrice;
