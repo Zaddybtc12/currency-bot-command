@@ -1,0 +1,37 @@
+import { Check, Clock, Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Accent } from "@/lib/catalog";
+
+const ACCENT: Record<Accent, string> = {
+  primary: "from-primary/20 to-primary/5 border-primary/30 text-primary",
+  accent: "from-accent/20 to-accent/5 border-accent/30 text-accent",
+  violet: "from-violet/20 to-violet/5 border-violet/30 text-violet",
+};
+
+export function ProductCard({ name, price, tagline, features, accent, popular, status, onBuy }: {
+  name: string; price: number; tagline: string; features: string[]; accent: Accent; popular?: boolean;
+  status: "approved" | "pending" | null; onBuy: () => void;
+}) {
+  return (
+    <div className={`relative flex flex-col rounded-3xl glass card-hover p-6 ${popular ? "ring-1 ring-accent/50" : ""}`}>
+      {popular && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Most Popular</span>}
+      <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border bg-gradient-to-br text-xl font-bold ${ACCENT[accent]}`}>{name.charAt(0)}</div>
+      <h3 className="text-xl font-bold">{name}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{tagline}</p>
+      <div className="mt-4"><span className="text-4xl font-black">${price}</span></div>
+      <ul className="mt-5 flex-1 space-y-2.5">
+        {features.map((f) => (<li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span>{f}</span></li>))}
+      </ul>
+      <Button className="mt-6 w-full" size="xl" variant={status === "approved" ? "success" : status === "pending" ? "glass" : "hero"} disabled={status !== null} onClick={onBuy}>
+        {status === "approved" ? <><Check className="mr-2 h-4 w-4" /> You have access</> : status === "pending" ? <><Clock className="mr-2 h-4 w-4" /> Waiting for Approval</> : <><Lock className="mr-2 h-4 w-4" /> Buy Now</>}
+      </Button>
+    </div>
+  );
+}
+
+export function orderStatusFor(orders: Array<{ product_id: string; status: string }> | undefined, productId: string): "approved" | "pending" | null {
+  const mine = (orders ?? []).filter((o) => o.product_id === productId);
+  if (mine.some((o) => o.status === "approved")) return "approved";
+  if (mine.some((o) => o.status === "pending")) return "pending";
+  return null;
+}
