@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
-  checkExit, fetchCandles, getInstrument, levels, pipValue, strategySignal, timeframeMs, tradePnl, type StrategyId,
+  checkExit, fetchCandles, getInstrument, goldScalpSignal, levels, pipValue, timeframeMs, tradePnl,
 } from "@/lib/market";
 
 type Admin = SupabaseClient<Database>;
@@ -46,7 +46,8 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
     const { candles, price, marketTime } = await fetchCandles(inst.yahoo, "1m");
     const tfMs = timeframeMs("1m");
     const now = Date.now();
-    const stale = now - marketTime > Math.max(tfMs * 3, 15 * 60_000);
+    const latestCandleTime = candles.at(-1)?.t ?? marketTime;
+    const stale = now - (latestCandleTime + tfMs) > 5 * 60_000;
 
     // 1) Manage open trades
     const { data: open } = await db.from("trades").select("*").eq("bot_id", bot.id).eq("status", "open");
@@ -86,11 +87,14 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
 
     // 3) New entries
     if (stale) {
-      patch.last_error = "Market closed or data delayed — no new trades";
+      patch.last_error = "Gold 1-minute market data is stale or unavailable — waiting for fresh candles.";
     } else {
       const closed = candles.filter((k) => k.t + tfMs <= now);
       const last = closed.at(-1);
-      const signal = strategySignal(bot.strategy as StrategyId, closed);
+      const signal = goldScalpSignal(closed);
+      if (!signal) {
+        patch.last_error = "Waiting for a confirmed 1-minute Gold momentum setup. Risk controls are active.";
+      }
       if (signal && last) {
         const { count: sameBar, error: sameBarError } = await db.from("trades").select("id", { count: "exact", head: true })
           .eq("bot_id", bot.id).gte("opened_at", new Date(last.t + tfMs).toISOString());
@@ -100,6 +104,9 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
         if (openReadError) throw openReadError;
         const maxPositions = Math.max(5, Math.min(8, Number(bot.max_open_trades) || 8));
         const freeSlots = maxPositions - (currentlyOpen ?? []).length;
+        if (!sameBar && freeSlots < 5) {
+          patch.last_error = "Waiting for at least 5 free position slots before opening the next Gold batch.";
+        }
         if (!sameBar && freeSlots >= 5) {
           const slPips = Number(bot.stop_loss_pips);
           const tpPips = Number(bot.take_profit_pips);
