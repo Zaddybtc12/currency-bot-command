@@ -96,6 +96,18 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   return null;
 }
 
+function nigeriaCalendarDay(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function stableEventKey(event: Pick<FFEvent, "title" | "country" | "date">): string {
+  return event.title.trim().toLowerCase() + "|" + event.country.trim().toUpperCase() + "|" + nigeriaCalendarDay(event.date);
+}
+
 function parseForexFactoryMonth(html: string, year: number, monthIndex: number): FFEvent[] {
   const rows = html.match(/<tr\b[^>]*class=["'][^"']*calendar__row[^"']*["'][^>]*>[\s\S]*?<\/tr>/gi) ?? [];
   const output: FFEvent[] = [];
@@ -136,7 +148,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     for (const month of months) {
       const year = month.getFullYear();
       const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = "ff_calendar_v2_" + year + "-" + monthNumber;
+      const monthKey = "ff_calendar_v3_" + year + "-" + monthNumber;
       const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
         .select("synced_at").eq("key", monthKey).maybeSingle();
       if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
@@ -163,7 +175,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
           event_time: string; forecast: string; previous: string; actual: string;
         }>();
         for (const event of events) {
-          const externalKey = event.title + "|" + event.date;
+          const externalKey = stableEventKey(event);
           uniqueRows.set(externalKey, {
             external_key: externalKey, title: event.title, currency: event.country,
             impact: "high", event_time: event.date, forecast: event.forecast,
