@@ -12,7 +12,8 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: st } = await supabaseAdmin.from("sync_state").select("synced_at").eq("key", "ff_calendar").maybeSingle();
+  const { data: st, error: stateReadError } = await supabaseAdmin.from("sync_state").select("synced_at").eq("key", "ff_calendar").maybeSingle();
+  if (stateReadError) throw new Error(`Could not check calendar sync status: ${stateReadError.message}`);
   if (st && Date.now() - new Date(st.synced_at).getTime() < 30 * 60_000) return { synced: false };
   const res = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json", { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) return { synced: false, error: `Calendar feed ${res.status}` };
@@ -55,12 +56,13 @@ const schema = {
 /** Generates AI predictions for an event from live prices. Auto: only within 1h before the event. Admins may force. */
 export const generateLivePrediction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { eventId: string; force?: boolean }) => d)
+  .validator((d: { eventId: string; force?: boolean }) => d)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: ev } = await supabaseAdmin.from("news_events").select("*").eq("id", data.eventId).maybeSingle();
     if (!ev) throw new Error("Event not found");
-    const { count } = await supabaseAdmin.from("predictions").select("id", { count: "exact", head: true }).eq("news_event_id", ev.id);
+    const { count, error: countError } = await supabaseAdmin.from("predictions").select("id", { count: "exact", head: true }).eq("news_event_id", ev.id);
+    if (countError) throw new Error(countError.message);
     if ((count ?? 0) > 0 && !data.force) return { created: 0 };
     const mins = (new Date(ev.event_time).getTime() - Date.now()) / 60_000;
     if (data.force) {
