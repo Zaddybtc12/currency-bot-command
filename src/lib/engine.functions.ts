@@ -34,11 +34,11 @@ export function validateBotInput(d: BotInput, plan: string | null): string | nul
   const rules = PLAN_RULES[plan]!;
   if (typeof d.name !== "string" || !d.name.trim() || d.name.trim().length > 60) return "Enter a bot name (max 60 characters).";
   if (typeof d.strategy !== "string" || !Object.hasOwn(STRATEGIES, d.strategy)) return "Choose a strategy.";
-  if (typeof d.symbol !== "string" || !getInstrument(d.symbol) || !rules.symbols.includes(d.symbol)) return `${d.symbol} is not included in your plan.`;
-  if (!["1m", "5m", "15m", "1h"].includes(d.timeframe)) return "Invalid timeframe.";
+  if (d.symbol !== "XAU/USD" || !getInstrument(d.symbol) || !rules.symbols.includes(d.symbol)) return "This bot is configured for Gold (XAU/USD) only.";
+  if (d.timeframe !== "1m") return "Gold scalping bots must use the 1-minute timeframe.";
   if (!Number.isFinite(d.lot_size) || d.lot_size < 0.01 || d.lot_size > 10) return "Lot size must be between 0.01 and 10.";
   if (!Number.isFinite(d.stop_loss_pips) || d.stop_loss_pips <= 0 || d.stop_loss_pips > 100000 || !Number.isFinite(d.take_profit_pips) || d.take_profit_pips <= 0 || d.take_profit_pips > 100000) return "Stop loss and take profit must be between 0 and 100,000 pips.";
-  if (!Number.isInteger(d.max_open_trades) || d.max_open_trades < 1 || d.max_open_trades > 10) return "Max open trades must be 1–10.";
+  if (!Number.isInteger(d.max_open_trades) || d.max_open_trades < 5 || d.max_open_trades > 8) return "Gold scalping bots must use 5–8 simultaneous positions.";
   if (!Number.isFinite(d.max_daily_loss) || d.max_daily_loss <= 0 || d.max_daily_loss > 1000000) return "Maximum daily loss must be greater than 0 and no more than 1,000,000.";
   return null;
 }
