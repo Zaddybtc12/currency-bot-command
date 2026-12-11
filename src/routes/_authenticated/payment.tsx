@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Copy, Loader2, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/payment")({
 function PaymentPage() {
   const { productId } = Route.useSearch();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: prices = {} } = usePrices();
   const product = productId ? findProduct(productId) : undefined;
   const amount = product ? (prices[product.id] ?? product.price) : 0;
@@ -75,6 +77,7 @@ function PaymentPage() {
       });
 
       if (insertError) throw insertError;
+      await queryClient.invalidateQueries({ queryKey: ["orders", "mine", user.id] });
       setDone(true);
     } catch (e) {
       setError(
@@ -131,7 +134,7 @@ function PaymentPage() {
             })
           }
         >
-          Return to plans
+          Return to your dashboard
         </button>
       </section>
     );
