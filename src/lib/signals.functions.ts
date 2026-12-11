@@ -181,20 +181,36 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   };
 }
 
-export const scanLiveSignals = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: approvedSignalOrder, error: accessError } = await context.supabase
+// The live orders table may not yet have the expires_at migration applied.
+    // Until then, enforce each signal plan's term from the order timestamp without
+    // querying a column that does not exist. Unknown plans fail closed.
+    const SIGNAL_PLAN_MONTHS: Record<string, number> = {
+      "starter-signals": 1,
+      "pro-signals": 4,
+      "elite-vip-signals": 12,
+    };
+    const { data: approvedSignalOrders, error: accessError } = await context.supabase
       .from("orders")
-      .select("id")
+      .select("id, product_id, created_at")
       .eq("user_id", context.userId)
       .eq("product_type", "signal")
-      .eq("status", "approved")
-      .gt("expires_at", new Date().toISOString())
-      .limit(1)
-      .maybeSingle();
+      .eq("status", "approved");
     if (accessError) throw new Error("Could not verify your signal subscription.");
-    if (!approvedSignalOrder) throw new Error("VIP signals are locked. Complete payment and wait for administrator approval.");
+    const now = new Date();
+    const hasActiveSignalSubscription = (approvedSignalOrders ?? []).some((order) => {
+      const months = SIGNAL_PLAN_MONTHS[order.product_id];
+      if (!months || !order.created_at) return false;
+      const start = new Date(order.created_at);
+      if (Number.isNaN(start.getTime())) return false;
+      const expiry = new Date(start);
+      const originalDay = expiry.getUTCDate();
+      expiry.setUTCDate(1);
+      expiry.setUTCMonth(expiry.getUTCMonth() + months);
+      const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
+      expiry.setUTCDate(Math.min(originalDay, lastDay));
+      return expiry > now;
+    });
+    if (!hasActiveSignalSubscription) throw new Error("VIP signals are locked. Complete payment and wait for administrator approval.");
     const results = await Promise.all(WATCHLIST.map(async (symbol) => {
       try { return await scan(symbol); }
       catch (error) {
