@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createRoute, useNavigate } from "@tanstack/react-router";
+import { Route as rootRoute } from "./__root";
 import { Activity, AlertCircle, CheckCircle2, LogOut, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,7 +16,9 @@ type AccountRequest = {
   status: string; created_at: string;
 };
 
-export const Route = createFileRoute("/admin-portal")({
+export const AdminPortalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin-portal",
   ssr: false,
   head: () => ({ meta: [
     { title: "Admin Portal — Forex AI" },
