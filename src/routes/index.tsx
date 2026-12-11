@@ -10,9 +10,9 @@ import { useAuth } from "@/hooks/useAuth";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Forex AI — Trade Smarter. Powered by AI." },
+      { title: "Financial Elevation Academy — Elevate Your Financial Future." },
       { name: "description", content: "Real-time AI market predictions, Forex signals, trading bots and account management." },
-      { property: "og:title", content: "Forex AI — Trade Smarter. Powered by AI." },
+      { property: "og:title", content: "Financial Elevation Academy — Elevate Your Financial Future." },
       { property: "og:description", content: "Real-time AI market predictions, Forex signals, trading bots and account management." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -46,12 +46,12 @@ const WHY = [
   { t: "Secure Trading Experience", d: "Your data and funds are protected with enterprise-grade security.", icon: Shield },
 ];
 const FAQ = [
-  ["What is Forex AI?", "Forex AI is an AI-powered trading platform that provides real-time market predictions, automated trading bots, VIP forex signals, and managed accounts with profit-sharing."],
+  ["What is Financial Elevation Academy?", "Financial Elevation Academy is an AI-powered trading platform that provides real-time market predictions, automated trading bots, VIP forex signals, and managed accounts with profit-sharing."],
   ["How do AI predictions work?", "Our AI analyzes macroeconomic data, market sentiment, and technical indicators to generate high-confidence trading predictions before major economic events."],
   ["Are the trading bots automated?", "Yes. Once you purchase a bot plan, our AI bots execute trades automatically based on proven strategies, 24/7."],
   ["How does account management work?", "Submit your MT5 account details through the Account Management page. Once approved, our team trades on your behalf with a 50/50 profit-sharing model."],
   ["What payment methods are accepted?", "We accept Mobile Money, Centenary Bank transfers, and Bybit USDT (TRC20). Submit your proof of payment via WhatsApp for verification."],
-  ["Is Forex AI beginner-friendly?", "Absolutely. Our platform includes mentorship programs, educational resources, and an intuitive interface designed for traders at every level."],
+  ["Is Financial Elevation Academy beginner-friendly?", "Absolutely. Our platform includes mentorship programs, educational resources, and an intuitive interface designed for traders at every level."],
   ["How accurate are the AI signals?", "Our AI achieves high accuracy by combining real-time web data, sentiment analysis, and technical patterns. However, all trading carries risk."],
 ];
 
@@ -98,7 +98,7 @@ function Index() {
         <CandleBackground />
         <div className="relative z-10 mx-auto max-w-2xl text-center">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full glass px-3 py-1.5 text-xs font-medium text-accent"><Sparkles className="h-3.5 w-3.5" /> AI-Powered Trading Platform</div>
-          <h1 className="text-6xl font-black tracking-tight text-gradient sm:text-7xl">FOREX AI</h1>
+          <h1 className="text-4xl font-black tracking-tight text-gradient sm:text-5xl">FINANCIAL ELEVATION ACADEMY</h1>
           <p className="mt-4 text-xl font-bold sm:text-2xl">Trade Smarter. Powered by AI.</p>
           <p className="mx-auto mt-4 max-w-lg text-muted-foreground">Real-time AI market predictions, Forex signals, trading bots and account management.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -132,7 +132,7 @@ function Index() {
       </section>
 
       <section className="py-12">
-        <h2 className="text-center text-3xl font-bold">Why Choose Forex AI</h2>
+        <h2 className="text-center text-3xl font-bold">Why Choose Financial Elevation Academy</h2>
         <p className="mt-2 text-center text-muted-foreground">The smartest way to trade the markets</p>
         <div className="mt-8 overflow-hidden">
           <div className="flex w-max animate-[marquee_40s_linear_infinite] gap-4 px-4">
@@ -155,7 +155,7 @@ function Index() {
       <section className="mx-auto max-w-3xl px-4 py-12">
         <p className="text-center text-xs font-semibold uppercase tracking-widest text-accent">FAQ</p>
         <h2 className="mt-2 text-center text-3xl font-bold">Frequently Asked Questions</h2>
-        <p className="mt-2 text-center text-muted-foreground">Everything you need to know about Forex AI</p>
+        <p className="mt-2 text-center text-muted-foreground">Everything you need to know about Financial Elevation Academy</p>
         <div className="mt-8 space-y-3">
           {FAQ.map(([q, a], i) => (
             <div key={q} className="rounded-2xl glass">
@@ -177,7 +177,7 @@ function Index() {
         </div>
       </section>
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Forex AI · Trading involves risk. Past performance does not guarantee future results.
+        © {new Date().getFullYear()} Financial Elevation Academy · Trading involves risk. Past performance does not guarantee future results.
       </footer>
     </div>
   );
