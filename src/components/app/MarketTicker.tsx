@@ -1,19 +1,19 @@
 import { useEffect, useRef } from "react";
 
 const TRADINGVIEW_SYMBOLS = [
-  "FX:EURUSD",
-  "FX:GBPUSD",
-  "FX:USDJPY",
-  "FX:AUDUSD",
-  "FX:USDCAD",
-  "FX:USDCHF",
-  "FX:NZDUSD",
-  "FX:EURGBP",
-  "OANDA:XAUUSD",
-  "OANDA:XAGUSD",
-  "BITSTAMP:BTCUSD",
-  "TVC:DJI",
-].join(",");
+  { proName: "FX:EURUSD", title: "EUR/USD" },
+  { proName: "FX:GBPUSD", title: "GBP/USD" },
+  { proName: "FX:USDJPY", title: "USD/JPY" },
+  { proName: "FX:AUDUSD", title: "AUD/USD" },
+  { proName: "FX:USDCAD", title: "USD/CAD" },
+  { proName: "FX:USDCHF", title: "USD/CHF" },
+  { proName: "FX:NZDUSD", title: "NZD/USD" },
+  { proName: "FX:EURGBP", title: "EUR/GBP" },
+  { proName: "OANDA:XAUUSD", title: "Gold" },
+  { proName: "OANDA:XAGUSD", title: "Silver" },
+  { proName: "BITSTAMP:BTCUSD", title: "Bitcoin" },
+  { proName: "TVC:DJI", title: "Dow Jones" },
+];
 
 export function MarketTicker() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -22,26 +22,41 @@ export function MarketTicker() {
     const container = containerRef.current;
     if (!container) return;
 
-    const ticker = document.createElement("tv-ticker-tape");
-    ticker.setAttribute("symbols", TRADINGVIEW_SYMBOLS);
-    ticker.setAttribute("direction", "horizontal");
-    ticker.setAttribute("item-size", "compact");
-    ticker.style.display = "block";
-    ticker.style.width = "100%";
-    ticker.style.minHeight = "40px";
-    ticker.textContent = "Loading TradingView market prices…";
-    container.replaceChildren(ticker);
+    let active = true;
+    container.innerHTML = '<div class="px-3 py-3 text-xs text-muted-foreground">Loading TradingView market prices…</div>';
 
-    const scriptId = "tradingview-ticker-tape-module";
-    if (!document.getElementById(scriptId)) {
-      const script = document.createElement("script");
-      script.id = scriptId;
-      script.type = "module";
-      script.src = "https://www.tradingview-widget.com/w/en/tv-ticker-tape.js";
-      document.head.appendChild(script);
-    }
+    const widgetContainer = document.createElement("div");
+    widgetContainer.className = "tradingview-widget-container";
+    widgetContainer.style.width = "100%";
+    widgetContainer.style.minHeight = "42px";
+
+    const widget = document.createElement("div");
+    widget.className = "tradingview-widget-container__widget";
+    widget.style.width = "100%";
+    widgetContainer.appendChild(widget);
+
+    const script = document.createElement("script");
+    script.type = "text/javascript";
+    script.async = true;
+    script.src = "https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";
+    script.text = JSON.stringify({
+      symbols: TRADINGVIEW_SYMBOLS,
+      showSymbolLogo: false,
+      colorTheme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+      isTransparent: true,
+      displayMode: "compact",
+      locale: "en",
+    });
+    script.onerror = () => {
+      if (active) {
+        container.innerHTML = '<div class="px-3 py-3 text-xs text-muted-foreground">TradingView prices could not load. Please check your connection and reload.</div>';
+      }
+    };
+    widgetContainer.appendChild(script);
+    container.replaceChildren(widgetContainer);
 
     return () => {
+      active = false;
       container.replaceChildren();
     };
   }, []);
