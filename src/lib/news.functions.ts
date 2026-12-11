@@ -14,15 +14,19 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: st } = await supabaseAdmin.from("sync_state").select("synced_at").eq("key", "ff_calendar").maybeSingle();
   if (st && Date.now() - new Date(st.synced_at).getTime() < 30 * 60_000) return { synced: false };
-  await supabaseAdmin.from("sync_state").upsert({ key: "ff_calendar", synced_at: new Date().toISOString() });
   const res = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json", { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!res.ok) return { synced: false, error: `Calendar feed ${res.status}` };
-  const events = ((await res.json()) as FFEvent[]).filter((e) => e.impact === "High" && e.country === "USD");
+  const events = ((await res.json()) as FFEvent[]).filter((e) => e.impact === "High" && e.country === "USD" && Number.isFinite(new Date(e.date).getTime()));
   const rows = events.map((e) => ({
     external_key: `${e.title}|${e.date}`, title: e.title, currency: e.country, impact: "high",
     event_time: new Date(e.date).toISOString(), forecast: e.forecast ?? "", previous: e.previous ?? "", actual: e.actual ?? "",
   }));
-  if (rows.length) await supabaseAdmin.from("news_events").upsert(rows, { onConflict: "external_key" });
+  if (rows.length) {
+    const { error: upsertError } = await supabaseAdmin.from("news_events").upsert(rows, { onConflict: "external_key" });
+    if (upsertError) throw new Error(`Could not save economic calendar: ${upsertError.message}`);
+  }
+  const { error: stateError } = await supabaseAdmin.from("sync_state").upsert({ key: "ff_calendar", synced_at: new Date().toISOString() });
+  if (stateError) throw new Error(`Could not record calendar sync: ${stateError.message}`);
   return { synced: true, count: rows.length };
 });
 
@@ -93,6 +97,9 @@ For each of ${PREDICTION_PAIRS.filter((p) => quotes[p] != null).join(", ")} give
       technical_analysis: String(p["technical_analysis"]), risk_analysis: String(p["risk_analysis"]),
       source: "ai", created_by: context.userId,
     }));
-    if (rows.length) await supabaseAdmin.from("predictions").upsert(rows, { onConflict: "news_event_id,pair" });
+    if (rows.length) {
+      const { error: saveError } = await supabaseAdmin.from("predictions").upsert(rows, { onConflict: "news_event_id,pair" });
+      if (saveError) throw new Error(`Could not save AI predictions: ${saveError.message}`);
+    }
     return { created: rows.length };
   });
