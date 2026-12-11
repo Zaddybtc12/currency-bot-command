@@ -132,7 +132,7 @@ export const tickMyBots = createServerFn({ method: "POST" })
     const { data: bots } = await context.supabase.from("bots").select("*").eq("user_id", context.userId).eq("status", "running");
     if (!bots?.length) return { ticked: 0 };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { tickBots } = await import("./engine.server");
+    const { tickBots } = await import("@/server/engine.server");
     return { ticked: await tickBots(supabaseAdmin, bots) };
   });
 
