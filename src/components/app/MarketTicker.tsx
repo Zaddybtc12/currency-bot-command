@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const TRADINGVIEW_SYMBOLS = [
   { proName: "FX:EURUSD", title: "EUR/USD" },
@@ -17,6 +17,7 @@ const TRADINGVIEW_SYMBOLS = [
 
 export function MarketTicker() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -50,7 +51,13 @@ export function MarketTicker() {
       container.innerHTML = "";
       const message = document.createElement("div");
       message.className = "px-3 py-3 text-center text-xs text-muted-foreground";
-      message.textContent = "Market prices are temporarily unavailable. Please reload to try again.";
+      message.textContent = "TradingView is taking longer than expected to load market prices.";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry prices";
+      retry.className = "ml-2 rounded-md border border-border px-2 py-1 font-semibold text-primary hover:bg-muted";
+      retry.addEventListener("click", () => setRetryKey((value) => value + 1), { once: true });
+      message.appendChild(retry);
       container.appendChild(message);
     };
 
@@ -69,9 +76,11 @@ export function MarketTicker() {
     script.onerror = showFailure;
     script.onload = () => {
       if (!active) return;
+      // The embed can take longer on mobile or slower connections. Do not
+      // declare it unavailable while TradingView is still creating its iframe.
       fallbackTimer = window.setTimeout(() => {
         if (active && !widget.querySelector("iframe")) showFailure();
-      }, 12000);
+      }, 30000);
     };
     widgetContainer.appendChild(script);
 
@@ -80,7 +89,7 @@ export function MarketTicker() {
       if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
       container.replaceChildren();
     };
-  }, []);
+  }, [retryKey]);
 
   return (
     <section aria-label="TradingView live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/70">
