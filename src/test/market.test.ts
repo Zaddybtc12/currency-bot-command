@@ -46,14 +46,12 @@ describe("market calculations", () => {
   });
 
   it("sets stop loss and take profit on the correct side", () => {
-    expect(levels("buy", 1.1, 10, 20, eurUsd)).toEqual({
-      stopLoss: 1.099,
-      takeProfit: 1.102,
-    });
-    expect(levels("sell", 1.1, 10, 20, eurUsd)).toEqual({
-      stopLoss: 1.101,
-      takeProfit: 1.098,
-    });
+    const buy = levels("buy", 1.1, 10, 20, eurUsd);
+    expect(buy.stopLoss).toBeCloseTo(1.099, 8);
+    expect(buy.takeProfit).toBeCloseTo(1.102, 8);
+    const sell = levels("sell", 1.1, 10, 20, eurUsd);
+    expect(sell.stopLoss).toBeCloseTo(1.101, 8);
+    expect(sell.takeProfit).toBeCloseTo(1.098, 8);
   });
 
   it("calculates signed paper-trade P/L", () => {
