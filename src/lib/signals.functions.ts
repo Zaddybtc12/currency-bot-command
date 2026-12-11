@@ -146,12 +146,6 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   const now = Date.now();
   const bars15 = closedBars(fifteenMinute.candles, "15m", now);
   const bars1h = closedBars(hourly.candles, "1h", now);
-  if (symbol === "XAU/USD") {
-    const liveQuote = await fetchGoldSpotQuote();
-    return goldSignal(bars15, bars1h, liveQuote.price, liveQuote.marketTime, fifteenMinute.marketTime, hourly.marketTime);
-  }
-
-  const instrument = getInstrument(symbol)!;
   const price = fifteenMinute.price;
   const marketTime = fifteenMinute.marketTime;
   const closes15 = bars15.map((c) => c.c);
