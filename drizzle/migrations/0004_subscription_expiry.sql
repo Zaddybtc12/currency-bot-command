@@ -14,7 +14,8 @@ as $$
     when 'starter-bot' then interval '1 month'
     when 'pro-bot' then interval '4 months'
     when 'elite-bot' then interval '12 months'
-    else interval '0'
+    when 'forex-mastery-mentorship' then null
+    else null
   end
 $$;
 
@@ -56,7 +57,7 @@ as $$
     where user_id = _user_id
       and product_type = _type
       and status = 'approved'
-      and expires_at > now()
+      and (expires_at is null or expires_at > now())
   )
 $$;
 
