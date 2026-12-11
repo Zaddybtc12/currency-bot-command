@@ -129,7 +129,6 @@ async function scan(symbol: typeof WATCHLIST[number]) {
     return goldSignal(bars15, bars1h, liveQuote.price, liveQuote.marketTime, fifteenMinute.marketTime);
   }
   const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
-  const liveQuote = null;
   const price = candlePrice;
   const marketTime = candleTime;
   const interval = timeframeMs("15m");
@@ -167,6 +166,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
     direction,
     confidence,
     price: price.toFixed(decimals),
+    entry: direction === "WAIT" ? null : price.toFixed(decimals),
     stopLoss: stopLoss == null ? null : stopLoss.toFixed(decimals),
     takeProfit: takeProfit == null ? null : takeProfit.toFixed(decimals),
     reason,
