@@ -16,7 +16,7 @@ export function LiveSignalScanner() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Live market signals</h2></div>
-          <p className="mt-1 text-sm text-muted-foreground">15-minute technical scan · refreshes every 30 seconds · rule-based, not AI-generated</p>
+          <p className="mt-1 text-sm text-muted-foreground">15-minute scan with higher-timeframe confirmation · refreshes every 30 seconds · rule-based, not AI-generated</p>
         </div>
         <button type="button" onClick={() => void refetch()} disabled={isFetching} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />Refresh</button>
       </div>
@@ -35,7 +35,8 @@ export function LiveSignalScanner() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Current price</p><p className="mt-1 font-semibold tabular-nums">{signal.price}</p></div>
-                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Confidence</p><p className="mt-1 font-semibold">{active ? `${signal.confidence}%` : "—"}</p></div>
+                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Setup score</p><p className="mt-1 font-semibold">{active ? `${signal.confidence}/100` : "—"}</p></div>
+                <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Entry</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.entry ?? signal.price : "—"}</p></div>
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Stop loss</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.stopLoss : "—"}</p></div>
                 <div className="rounded-lg bg-secondary/50 p-2"><p className="text-muted-foreground">Take profit</p><p className="mt-1 font-semibold tabular-nums">{active ? signal.takeProfit : "—"}</p></div>
               </div>
@@ -45,7 +46,7 @@ export function LiveSignalScanner() {
           })}
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Active setups use a fixed 100-pip stop loss and 300-pip take profit. Pip size is instrument-specific: US100 uses 1 index point per pip; Gold uses $0.10 per pip; FX pairs use their standard pip. Gold uses a refreshed XAU/USD spot quote for the displayed price and trade levels, with Yahoo Finance GC=F Gold futures candles for technical confirmation because Yahoo does not reliably provide XAUUSD=X candles. The futures candles can differ slightly from spot, and the spot quote refreshes about every 30 seconds; prices may also differ from TradingView OANDA or your broker. US100 uses the Nasdaq 100 index (^NDX) as a proxy. Verify quotes and contract specifications with your broker before trading.</p>
+      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Non-Gold setups use the existing fixed 100-pip stop loss and 300-pip take profit. Gold uses a stricter 1H/15m trend alignment, 20-bar breakout retest, RSI momentum and volatility filter; its stop is volatility-based (minimum $3) and target is 2R. Gold setup score measures rule confluence, not historical win probability. Gold uses a refreshed XAU/USD spot quote for displayed entry and levels, with Yahoo Finance GC=F futures candles for technical confirmation; futures and spot can differ. The spot quote refreshes about every 30 seconds and may differ from TradingView OANDA or your broker. US100 uses the Nasdaq 100 index (^NDX) as a proxy. Verify quotes and contract specifications with your broker before trading.</p>
       {dataUpdatedAt > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Scanner refreshed {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}
     </section>
   );
