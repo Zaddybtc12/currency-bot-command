@@ -104,7 +104,7 @@ export function BotEngine() {
           .from("bots")
           .select("*")
           .eq("user_id", auth.user.id)
-          .neq("status", "deleted")
+          .or("last_error.is.null,last_error.neq.BOT_DELETED_ARCHIVE")
           .order("created_at", { ascending: false }),
         supabase
           .from("trades")
