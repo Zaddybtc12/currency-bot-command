@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Copy, Gift, Users, Share2, RefreshCw } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+
+type Referral = { id: string; referred_user_id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string; created_at: string };
+export const Route = createFileRoute("/_authenticated/referrals")({ component: ReferralsPage });
+
+function ReferralsPage() {
+  const { user, profile } = useAuth();
+  const [code, setCode] = useState("");
+  const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [cashReward, setCashReward] = useState(10);
+  const [discountPercent, setDiscountPercent] = useState(10);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true); setError("");
+    const [profileResult, referralResult, settingsResult] = await Promise.all([
+      (supabase as any).from("profiles").select("referral_code").eq("id", user.id).maybeSingle(),
+      (supabase as any).from("referrals").select("id,referred_user_id,referral_code,status,cash_reward,discount_percent,created_at").eq("referrer_user_id", user.id).order("created_at", { ascending: false }),
+      (supabase as any).from("referral_settings").select("cash_reward,discount_percent").eq("id", true).maybeSingle(),
+    ]);
+    if (profileResult.error || referralResult.error || settingsResult.error) {
+      setError("Referral features are waiting for the database update. Please try again later.");
+    } else {
+      setCode(profileResult.data?.referral_code || "");
+      setReferrals((referralResult.data || []) as Referral[]);
+      if (settingsResult.data) { setCashReward(Number(settingsResult.data.cash_reward)); setDiscountPercent(Number(settingsResult.data.discount_percent)); }
+    }
+    setLoading(false);
+  }, [user]);
+  useEffect(() => { void load(); }, [load]);
+  const inviteUrl = code && typeof window !== "undefined" ? window.location.origin + "/register?ref=" + encodeURIComponent(code) : "";
+  const copyInvite = async () => {
+    if (!inviteUrl) return;
+    try { await navigator.clipboard.writeText(inviteUrl); setNotice("Your referral link has been copied."); }
+    catch { setNotice("Copy unavailable on this device. Share this link: " + inviteUrl); }
+  };
+  const shareInvite = async () => {
+    if (!inviteUrl) return;
+    if (navigator.share) { try { await navigator.share({ title: "Join Financial Elevation Academy", text: "Create your account using my referral link.", url: inviteUrl }); } catch { /* Share sheet dismissed. */ } }
+    else await copyInvite();
+  };
+  const qualified = referrals.filter((r) => r.status === "qualified" || r.status === "rewarded").length;
+  return (
+    <section className="space-y-6">
+      <header><p className="text-sm font-medium text-primary">Invite friends</p><h1 className="text-3xl font-bold">Your referral program</h1><p className="mt-2 text-sm text-muted-foreground">Every account has its own referral code. Share your link so friends can register with your code.</p></header>
+      {error && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-500">{error}</p>}
+      {notice && <p role="status" className="break-all rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">{notice}</p>}
+      <div className="rounded-2xl glass p-5 sm:p-6"><div className="flex items-center gap-2"><Gift className="h-5 w-5 text-primary" /><h2 className="text-lg font-bold">Your personal referral link</h2></div>
+        {loading ? <p className="mt-4 text-sm text-muted-foreground">Loading your referral code…</p> : code ? <><p className="mt-4 text-xs text-muted-foreground">YOUR UNIQUE CODE</p><p className="mt-1 text-2xl font-bold tracking-wider">{code}</p><div className="mt-4 break-all rounded-lg border border-border bg-background p-3 text-sm">{inviteUrl}</div><div className="mt-3 flex flex-wrap gap-2"><button onClick={() => void copyInvite()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"><Copy className="h-4 w-4" />Copy link</button><button onClick={() => void shareInvite()} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold"><Share2 className="h-4 w-4" />Share invite</button></div></> : <p className="mt-4 text-sm text-muted-foreground">Your referral code will appear after the referral database update is applied.</p>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Friends invited</p><p className="mt-2 text-2xl font-bold">{referrals.length}</p></div><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Qualified referrals</p><p className="mt-2 text-2xl font-bold">{qualified}</p></div><div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Current referral reward</p><p className="mt-2 text-2xl font-bold">${cashReward.toFixed(2)}</p><p className="text-xs text-muted-foreground">Plus {discountPercent}% subscription discount</p></div></div>
+      <div className="rounded-2xl glass p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Your invited friends</h2><button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold"><RefreshCw className="h-3.5 w-3.5" />Refresh</button></div>
+        {referrals.length ? <div className="mt-4 space-y-3">{referrals.map((r) => <article key={r.id} className="rounded-xl border border-border p-4"><div className="flex items-center justify-between gap-3"><p className="font-semibold">Referral · {r.referred_user_id.slice(0, 8)}</p><span className="rounded-full bg-primary/10 px-3 py-1 text-xs">{r.status}</span></div><p className="mt-2 text-xs text-muted-foreground">Joined {new Date(r.created_at).toLocaleDateString()} · Reward ${Number(r.cash_reward).toFixed(2)} · Discount {r.discount_percent}%</p></article>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-border p-6 text-center"><Users className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-2 text-sm text-muted-foreground">No friends have registered with your link yet. Share it to get started.</p></div>}
+      </div>
+    </section>
+  );
+}
