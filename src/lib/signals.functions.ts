@@ -190,6 +190,7 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .eq("product_type", "signal")
       .eq("status", "approved")
+      .gt("expires_at", new Date().toISOString())
       .limit(1)
       .maybeSingle();
     if (accessError) throw new Error("Could not verify your signal subscription.");
