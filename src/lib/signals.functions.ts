@@ -1,0 +1,70 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { INSTRUMENTS, fetchCandles, getInstrument, strategySignal, timeframeMs, type Candle } from "@/lib/market";
+
+const WATCHLIST = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP"] as const;
+type SignalDirection = "BUY" | "SELL" | "WAIT";
+
+function atr(candles: Candle[], period = 14) {
+  const recent = candles.slice(-period - 1);
+  if (recent.length < period + 1) return null;
+  const ranges = recent.slice(1).map((c, i) => Math.max(c.h - c.l, Math.abs(c.h - recent[i]!.c), Math.abs(c.l - recent[i]!.c)));
+  return ranges.reduce((sum, value) => sum + value, 0) / ranges.length;
+}
+
+async function scan(symbol: typeof WATCHLIST[number]) {
+  const instrument = getInstrument(symbol)!;
+  const { candles, price, marketTime } = await fetchCandles(instrument.yahoo, "15m");
+  const interval = timeframeMs("15m");
+  const now = Date.now();
+  const fresh = Number.isFinite(marketTime) && now - marketTime <= interval * 3;
+  const closed = candles.filter((c) => c.t + interval <= now);
+  const last = closed.at(-1);
+  const sma = strategySignal("sma_cross", closed);
+  const breakout = strategySignal("breakout", closed);
+  let direction: SignalDirection = "WAIT";
+  let confidence = 0;
+  let reason = fresh ? "No confirmed setup. Waiting for a closed-candle confirmation." : "Market feed is stale or closed; no new entry.";
+  const range = atr(closed);
+  if (fresh && last && range && sma && sma === breakout) {
+    direction = sma === "buy" ? "BUY" : "SELL";
+    confidence = 78;
+    reason = "15m SMA(9/21) crossover and 20-bar breakout agree on the last closed candle.";
+  } else if (fresh && last && sma && breakout && sma !== breakout) {
+    reason = "The trend and breakout rules disagree. Waiting for alignment.";
+  }
+  const distance = range ? range * 1.5 : 0;
+  const decimals = instrument.decimals;
+  const stopLoss = direction === "BUY" ? price - distance : direction === "SELL" ? price + distance : null;
+  const takeProfit = direction === "BUY" ? price + distance * 2 : direction === "SELL" ? price - distance * 2 : null;
+  return {
+    symbol,
+    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : "Major forex pair",
+    direction,
+    confidence,
+    price: price.toFixed(decimals),
+    stopLoss: stopLoss == null ? null : stopLoss.toFixed(decimals),
+    takeProfit: takeProfit == null ? null : takeProfit.toFixed(decimals),
+    reason,
+    updatedAt: new Date(marketTime).toISOString(),
+  };
+}
+
+export const scanLiveSignals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const results = await Promise.all(WATCHLIST.map(async (symbol) => {
+      try { return await scan(symbol); }
+      catch (error) {
+        const instrument = INSTRUMENTS.find((item) => item.symbol === symbol)!;
+        return {
+          symbol, label: symbol === "XAU/USD" ? "Gold" : "Major forex pair",
+          direction: "WAIT" as const, confidence: 0, price: "Unavailable",
+          stopLoss: null, takeProfit: null,
+          reason: error instanceof Error ? error.message : "Market data unavailable.",
+          updatedAt: null,
+        };
+      }
+    }));
+    return { signals: results, scannedAt: new Date().toISOString() };
+  });
