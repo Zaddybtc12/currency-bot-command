@@ -5,6 +5,21 @@ import { fetchCandles, getInstrument, sma, strategySignal, timeframeMs, type Can
 const WATCHLIST = ["XAU/USD", "BTC/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP", "US100"] as const;
 type SignalDirection = "BUY" | "SELL" | "WAIT";
 
+async function fetchGoldSpotQuote(): Promise<{ price: number; marketTime: number }> {
+  const response = await fetch("https://api.gold-api.com/price/XAU", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Gold live spot quote unavailable (" + response.status + ").");
+  const data = (await response.json()) as { symbol?: string; price?: number; updatedAt?: string };
+  const price = Number(data.price);
+  const marketTime = Date.parse(data.updatedAt ?? "");
+  if (data.symbol !== "XAU" || !Number.isFinite(price) || price <= 0 || !Number.isFinite(marketTime)) {
+    throw new Error("Gold live spot feed returned an invalid quote.");
+  }
+  if (Date.now() - marketTime > 120_000 || marketTime > Date.now() + 60_000) {
+    throw new Error("Gold live spot quote is stale. Waiting for a fresh price.");
+  }
+  return { price, marketTime };
+}
+
 function atr(candles: Candle[], period = 14) {
   const recent = candles.slice(-period - 1);
   if (recent.length < period + 1) return null;
@@ -14,10 +29,17 @@ function atr(candles: Candle[], period = 14) {
 
 async function scan(symbol: typeof WATCHLIST[number]) {
   const instrument = getInstrument(symbol)!;
-  const { candles, price, marketTime } = await fetchCandles(instrument.yahoo, "15m");
+  // Gold signals use XAU/USD spot candles and a refreshed live spot quote, not the old GC=F futures proxy.
+  const candleSymbol = symbol === "XAU/USD" ? "XAUUSD=X" : instrument.yahoo;
+  const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
+  const liveQuote = symbol === "XAU/USD" ? await fetchGoldSpotQuote() : null;
+  const price = liveQuote?.price ?? candlePrice;
+  const marketTime = liveQuote?.marketTime ?? candleTime;
   const interval = timeframeMs("15m");
   const now = Date.now();
-  const fresh = Number.isFinite(marketTime) && now - marketTime <= interval * 3;
+  const candlesFresh = Number.isFinite(candleTime) && now - candleTime <= interval * 3;
+  const quoteFresh = Number.isFinite(marketTime) && now - marketTime <= (symbol === "XAU/USD" ? 120_000 : interval * 3);
+  const fresh = candlesFresh && quoteFresh;
   const closed = candles.filter((c) => c.t + interval <= now);
   const last = closed.at(-1);
   const closes = closed.map((c) => c.c);
@@ -44,7 +66,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   const takeProfit = direction === "BUY" ? price + tpDistance : direction === "SELL" ? price - tpDistance : null;
   return {
     symbol,
-    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
+    label: symbol === "XAU/USD" ? "Gold · live XAU/USD spot" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
     direction,
     confidence,
     price: price.toFixed(decimals),
@@ -82,10 +104,16 @@ export const getLiveChartData = createServerFn({ method: "GET" })
     }
     const symbol = data.symbol as typeof WATCHLIST[number];
     const instrument = getInstrument(symbol)!;
-    const { candles, price, marketTime } = await fetchCandles(instrument.yahoo, "15m");
+    const candleSymbol = symbol === "XAU/USD" ? "XAUUSD=X" : instrument.yahoo;
+    const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
+    const liveQuote = symbol === "XAU/USD" ? await fetchGoldSpotQuote() : null;
+    const price = liveQuote?.price ?? candlePrice;
+    const marketTime = liveQuote?.marketTime ?? candleTime;
     const interval = timeframeMs("15m");
     const now = Date.now();
-    const fresh = Number.isFinite(marketTime) && now - marketTime <= interval * 3;
+    const candlesFresh = Number.isFinite(candleTime) && now - candleTime <= interval * 3;
+    const quoteFresh = Number.isFinite(marketTime) && now - marketTime <= (symbol === "XAU/USD" ? 120_000 : interval * 3);
+    const fresh = candlesFresh && quoteFresh;
     const closed = candles.filter((c) => c.t + interval <= now);
     const closes = closed.map((c) => c.c);
     const fastAverage = sma(closes, 9);
