@@ -64,7 +64,7 @@ export const createBot = createServerFn({ method: "POST" })
     const plan = await planFor(context.supabase, context.userId);
     const err = validateBotInput(data, plan);
     if (err) throw new Error(err);
-    const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId).neq("status", "deleted");
+    const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId).or("last_error.is.null,last_error.neq.BOT_DELETED_ARCHIVE");
     if (countError) throw new Error(`Could not verify your bot limit: ${countError.message}`);
     if ((count ?? 0) >= PLAN_RULES[plan!]!.maxBots) throw new Error(`Your plan allows ${PLAN_RULES[plan!]!.maxBots} bot(s).`);
     const { error } = await context.supabase.from("bots").insert({ ...data, name: data.name.trim(), plan_id: plan!, user_id: context.userId, status: "stopped", mode: "paper", paper_balance: 20 });
@@ -94,7 +94,7 @@ export const controlBot = createServerFn({ method: "POST" })
       if ((openCount ?? 0) > 0) throw new Error("This bot still has open trades. Stop the bot first to close them, then remove it.");
       // Soft-delete the bot so its trade history and activity logs remain available.
       const { error: archiveError } = await supabaseAdmin.from("bots")
-        .update({ status: "deleted", last_error: null, last_tick_at: null })
+        .update({ status: "stopped", last_error: "BOT_DELETED_ARCHIVE", last_tick_at: null })
         .eq("id", bot.id).eq("user_id", context.userId);
       if (archiveError) throw new Error(archiveError.message);
       return { ok: true };
