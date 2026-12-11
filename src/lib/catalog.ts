@@ -7,26 +7,27 @@ export interface Product {
   name: string;
   tagline: string;
   price: number;
+  durationMonths: number;
   accent: Accent;
   popular?: boolean;
   features: string[];
 }
 
 export const BOTS: Product[] = [
-  { id: "starter-bot", type: "bot", name: "Starter Bot", tagline: "Begin your automated trading journey", price: 30, accent: "primary",
+  { id: "starter-bot", type: "bot", name: "Starter Bot", tagline: "Begin your automated trading journey", price: 30, durationMonths: 1, accent: "primary",
     features: ["1 automated trading bot", "XAU/USD & EUR/USD pairs", "Basic risk management", "Email support", "Monthly performance reports"] },
-  { id: "pro-bot", type: "bot", name: "Pro Bot", tagline: "Advanced automation for serious traders", price: 70, accent: "accent", popular: true,
+  { id: "pro-bot", type: "bot", name: "Pro Bot", tagline: "Advanced automation for serious traders", price: 70, durationMonths: 4, accent: "accent", popular: true,
     features: ["3 automated trading bots", "All major forex pairs + XAU/USD", "Advanced risk management", "Priority WhatsApp support", "Real-time performance dashboard", "Weekly strategy optimization"] },
-  { id: "elite-bot", type: "bot", name: "Elite Bot", tagline: "The ultimate AI trading machine", price: 100, accent: "violet",
+  { id: "elite-bot", type: "bot", name: "Elite Bot", tagline: "The ultimate AI trading machine", price: 100, durationMonths: 12, accent: "violet",
     features: ["5 premium trading bots", "All forex pairs, metals & indices", "AI-powered adaptive risk management", "24/7 dedicated support", "Live performance dashboard", "Daily strategy optimization", "VIP signals included"] },
 ];
 
 export const SIGNALS: Product[] = [
-  { id: "starter-signals", type: "signal", name: "Starter Signals", tagline: "Daily signals to guide your trades", price: 15, accent: "primary",
+  { id: "starter-signals", type: "signal", name: "Starter Signals", tagline: "Daily signals to guide your trades", price: 15, durationMonths: 1, accent: "primary",
     features: ["3-5 signals per day", "Major forex pairs", "Entry, SL & TP levels", "Telegram channel access", "Basic market analysis"] },
-  { id: "pro-signals", type: "signal", name: "Pro Signals", tagline: "Professional-grade trading signals", price: 30, accent: "accent", popular: true,
+  { id: "pro-signals", type: "signal", name: "Pro Signals", tagline: "Professional-grade trading signals", price: 30, durationMonths: 4, accent: "accent", popular: true,
     features: ["8-12 signals per day", "All major & minor forex pairs", "Entry, SL, TP1 & TP2 levels", "Premium Telegram channel", "Detailed market analysis", "Live signal notifications"] },
-  { id: "elite-vip-signals", type: "signal", name: "Elite VIP Signals", tagline: "Exclusive VIP signal experience", price: 50, accent: "violet",
+  { id: "elite-vip-signals", type: "signal", name: "Elite VIP Signals", tagline: "Exclusive VIP signal experience", price: 50, durationMonths: 12, accent: "violet",
     features: ["Unlimited VIP signals", "All forex pairs, metals & indices", "Full trade setup with multi-TP", "Private VIP Telegram channel", "1-on-1 signal consultation", "Live market commentary", "AI-powered confluence analysis"] },
 ];
 
