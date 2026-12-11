@@ -41,7 +41,8 @@ export const findProduct = (id: string) => ALL_PRODUCTS.find((p) => p.id === id)
 export const CONTACT = {
   whatsapp: "+256765560729",
   email: "nobleai90@gmail.com",
-  telegram: "https://t.me/forexaicommunity2027",\n  instagram: "https://www.instagram.com/financialelevationacademy",
+  telegram: "https://t.me/forexaicommunity2027",
+  instagram: "https://www.instagram.com/financialelevationacademy",
   whatsappLink: "https://wa.me/256765560729",
 };
 
