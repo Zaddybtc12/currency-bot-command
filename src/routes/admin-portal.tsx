@@ -49,7 +49,10 @@ function AdminPortal() {
   const [products, setProducts] = useState<Product[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [userSearch, setUserSearch] = useState("");
-  const [recordSearch, setRecordSearch] = useState("");\n  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);\n  const [cashReward, setCashReward] = useState("10");\n  const [discountPercent, setDiscountPercent] = useState("10");
+  const [recordSearch, setRecordSearch] = useState("");
+  const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [cashReward, setCashReward] = useState("10");
+  const [discountPercent, setDiscountPercent] = useState("10");
 
   const loadData = useCallback(async () => {
     setDataLoading(true);
@@ -72,7 +75,9 @@ function AdminPortal() {
       setRoles((roleResult.data ?? []) as UserRole[]);
       setBots((b.data ?? []) as BotRecord[]);
       setTrades((t.data ?? []) as TradeRecord[]);
-      setProducts((p.data ?? []) as Product[]);\n      setReferrals((referralResult.data ?? []) as ReferralRecord[]);\n      if (settingsResult.data) { setCashReward(String(settingsResult.data.cash_reward)); setDiscountPercent(String(settingsResult.data.discount_percent)); }
+      setProducts((p.data ?? []) as Product[]);
+      setReferrals((referralResult.data ?? []) as ReferralRecord[]);
+      if (settingsResult.data) { setCashReward(String(settingsResult.data.cash_reward)); setDiscountPercent(String(settingsResult.data.discount_percent)); }
     }
     setDataLoading(false);
   }, []);
@@ -105,7 +110,26 @@ function AdminPortal() {
     setBusyId(null);
   }
 
-  async function toggleSuspension(profile: UserProfile) {\n    if (roles.some((role) => role.user_id === profile.id && role.role === "admin")) { setError("Administrator accounts cannot be suspended here."); return; }\n    setBusyId(profile.id); setError(""); setNotice("");\n    const next = !profile.is_suspended;\n    const { error: updateError } = await (supabase as any).from("profiles").update({ is_suspended: next }).eq("id", profile.id);\n    if (updateError) setError(updateError.message);\n    else { setNotice(next ? "User suspended. They will be signed out when their session refreshes." : "User reactivated."); await loadData(); }\n    setBusyId(null);\n  }\n\n  async function saveReferralSettings() {\n    const cash = Number(cashReward); const discount = Number(discountPercent);\n    if (!Number.isFinite(cash) || cash < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) { setError("Enter a valid cash reward and a discount between 0 and 100%."); return; }\n    setBusy(true); setError(""); setNotice("");\n    const { error: updateError } = await (supabase as any).from("referral_settings").upsert({ id: true, cash_reward: cash, discount_percent: discount, updated_at: new Date().toISOString() });\n    if (updateError) setError(updateError.message); else setNotice("Referral reward settings saved.");\n    setBusy(false);\n  }\n\n  async function signOut() {
+  async function toggleSuspension(profile: UserProfile) {
+    if (roles.some((role) => role.user_id === profile.id && role.role === "admin")) { setError("Administrator accounts cannot be suspended here."); return; }
+    setBusyId(profile.id); setError(""); setNotice("");
+    const next = !profile.is_suspended;
+    const { error: updateError } = await (supabase as any).from("profiles").update({ is_suspended: next }).eq("id", profile.id);
+    if (updateError) setError(updateError.message);
+    else { setNotice(next ? "User suspended. They will be signed out when their session refreshes." : "User reactivated."); await loadData(); }
+    setBusyId(null);
+  }
+
+  async function saveReferralSettings() {
+    const cash = Number(cashReward); const discount = Number(discountPercent);
+    if (!Number.isFinite(cash) || cash < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) { setError("Enter a valid cash reward and a discount between 0 and 100%."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { error: updateError } = await (supabase as any).from("referral_settings").upsert({ id: true, cash_reward: cash, discount_percent: discount, updated_at: new Date().toISOString() });
+    if (updateError) setError(updateError.message); else setNotice("Referral reward settings saved.");
+    setBusy(false);
+  }
+
+  async function signOut() {
     await logout();
     setOrders([]); setRequests([]); setUsers([]); setRoles([]); setBots([]); setTrades([]); setProducts([]);
     navigate({ to: "/admin-portal" });
@@ -153,7 +177,8 @@ function AdminPortal() {
             {error && <div role="alert" className="mb-5 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
             {notice && <div role="status" className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">{notice}</div>}
             <nav aria-label="Admin sections" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <a href="#registered-users" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Users</a>\n              <a href="#referral-program" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Referrals</a>
+              <a href="#registered-users" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Users</a>
+              <a href="#referral-program" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Referrals</a>
               <a href="#financial-overview" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Finance</a>
               <a href="#subscription-records" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Subscriptions</a>
               <a href="#bot-monitoring" className="rounded-lg border border-white/15 px-3 py-3 text-center text-sm font-semibold hover:bg-white/5">Bots & Trades</a>
