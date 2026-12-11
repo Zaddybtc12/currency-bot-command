@@ -43,11 +43,21 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
     return;
   }
   try {
-    const { candles, price, marketTime } = await fetchCandles(inst.yahoo, "1m");
-    const tfMs = timeframeMs("1m");
+    const [oneMinute, fiveMinute, fifteenMinute] = await Promise.all([
+      fetchCandles(inst.yahoo, "1m"),
+      fetchCandles(inst.yahoo, "5m"),
+      fetchCandles(inst.yahoo, "15m"),
+    ]);
+    const price = oneMinute.price;
     const now = Date.now();
-    const latestCandleTime = candles.at(-1)?.t ?? marketTime;
-    const stale = now - (latestCandleTime + tfMs) > 5 * 60_000;
+    const closed1m = oneMinute.candles.filter((k) => k.t + timeframeMs("1m") <= now);
+    const closed5m = fiveMinute.candles.filter((k) => k.t + timeframeMs("5m") <= now);
+    const closed15m = fifteenMinute.candles.filter((k) => k.t + timeframeMs("15m") <= now);
+    const age1m = closed1m.length ? now - (closed1m.at(-1)!.t + timeframeMs("1m")) : Infinity;
+    const age5m = closed5m.length ? now - (closed5m.at(-1)!.t + timeframeMs("5m")) : Infinity;
+    const age15m = closed15m.length ? now - (closed15m.at(-1)!.t + timeframeMs("15m")) : Infinity;
+    const stale = age1m > 5 * 60_000 || age5m > 20 * 60_000 || age15m > 45 * 60_000 ||
+      !Number.isFinite(price) || price <= 0;
 
     // 1) Manage open trades
     const { data: open } = await db.from("trades").select("*").eq("bot_id", bot.id).eq("status", "open");
@@ -87,13 +97,13 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
 
     // 3) New entries
     if (stale) {
-      patch.last_error = "Gold 1-minute market data is stale or unavailable — waiting for fresh candles.";
+      patch.last_error = `Gold market feed is stale/incomplete — waiting for fresh 1m, 5m and 15m candles (ages: ${Math.round(age1m / 60000)}m / ${Math.round(age5m / 60000)}m / ${Math.round(age15m / 60000)}m).`;
     } else {
-      const closed = candles.filter((k) => k.t + tfMs <= now);
+      const closed = closed1m;
       const last = closed.at(-1);
-      const signal = goldScalpSignal(closed);
+      const signal = goldScalpSignal(closed1m, closed5m, closed15m);
       if (!signal) {
-        patch.last_error = "Waiting for a confirmed 1-minute Gold momentum setup. Risk controls are active.";
+        patch.last_error = "Unified Gold strategy is waiting: 5m/15m trend, 1m pullback/reclaim, RSI, candle strength and breakout must align. No forced entries.";
       }
       if (signal && last) {
         const { count: sameBar, error: sameBarError } = await db.from("trades").select("id", { count: "exact", head: true })
