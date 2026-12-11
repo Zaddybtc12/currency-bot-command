@@ -1,4 +1,4 @@
-import { Check, Clock, Lock } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Accent } from "@/lib/catalog";
 
@@ -12,6 +12,27 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
   name: string; price: number; tagline: string; features: string[]; accent: Accent; popular?: boolean;
   status: "approved" | "pending" | null; onBuy: () => void;
 }) {
+  if (status === "pending" || status === "approved") {
+    const approved = status === "approved";
+    return (
+      <section className="flex min-h-64 flex-col items-center justify-center rounded-3xl glass border border-border p-6 text-center">
+        <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full ${approved ? "bg-success/15 text-success" : "bg-amber/15 text-amber"}`}>
+          {approved ? <Check className="h-7 w-7" /> : <Clock className="h-7 w-7" />}
+        </div>
+        <h3 className="text-xl font-bold">{name}</h3>
+        <p className="mt-2 text-sm font-semibold">{approved ? "Payment approved" : "Payment pending approval"}</p>
+        <p className="mt-2 max-w-xs text-sm text-muted-foreground">
+          {approved
+            ? "Your purchase is confirmed. Your access for this plan is active."
+            : "We've received your payment submission. Your access will be activated after an administrator verifies it."}
+        </p>
+        <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-secondary/70 px-4 py-2 text-xs font-semibold">
+          {approved ? <><Check className="h-4 w-4 text-success" /> Access active</> : <><Clock className="h-4 w-4 text-amber" /> Awaiting verification</>}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className={`relative flex flex-col rounded-3xl glass card-hover p-6 ${popular ? "ring-1 ring-accent/50" : ""}`}>
       {popular && <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Most Popular</span>}
@@ -22,9 +43,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
       <ul className="mt-5 flex-1 space-y-2.5">
         {features.map((f) => (<li key={f} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" /><span>{f}</span></li>))}
       </ul>
-      <Button className="mt-6 w-full" size="xl" variant={status === "approved" ? "success" : status === "pending" ? "glass" : "hero"} disabled={status !== null} onClick={onBuy}>
-        {status === "approved" ? <><Check className="mr-2 h-4 w-4" /> You have access</> : status === "pending" ? <><Clock className="mr-2 h-4 w-4" /> Waiting for Approval</> : <><Lock className="mr-2 h-4 w-4" /> Buy Now</>}
-      </Button>
+      <Button className="mt-6 w-full" size="xl" variant="hero" onClick={onBuy}>Buy Now</Button>
     </div>
   );
 }
