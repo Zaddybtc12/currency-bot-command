@@ -3,9 +3,25 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PLAN_RULES, STRATEGIES, bestPlan, fetchQuote, getInstrument, DXY_YAHOO, INSTRUMENTS } from "@/lib/market";
 
 async function planFor(supabase: { from: Function } & any, userId: string) {
-  const { data, error } = await supabase.from("orders").select("product_id").eq("user_id", userId).eq("product_type", "bot").eq("status", "approved").gt("expires_at", new Date().toISOString());
+  const { data, error } = await supabase.from("orders").select("product_id, created_at")
+    .eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
   if (error) throw new Error(`Could not verify your bot plan: ${error.message}`);
-  return bestPlan((data ?? []).map((r: { product_id: string }) => r.product_id));
+  const durations: Record<string, number> = { "starter-bot": 1, "pro-bot": 4, "elite-bot": 12 };
+  const now = new Date();
+  const active = (data ?? []).filter((order: { product_id: string; created_at: string | null }) => {
+    const months = durations[order.product_id];
+    if (!months || !order.created_at) return false;
+    const start = new Date(order.created_at);
+    if (Number.isNaN(start.getTime())) return false;
+    const expiry = new Date(start);
+    const day = expiry.getUTCDate();
+    expiry.setUTCDate(1);
+    expiry.setUTCMonth(expiry.getUTCMonth() + months);
+    const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
+    expiry.setUTCDate(Math.min(day, lastDay));
+    return expiry > now;
+  });
+  return bestPlan(active.map((order: { product_id: string }) => order.product_id));
 }
 
 export interface BotInput {
