@@ -6,6 +6,7 @@ import { CandleBackground } from "@/components/app/CandleBackground";
 import { SocialButtons } from "@/components/app/SocialIcons";
 import { Logo } from "@/components/app/Logo";
 import { useAuth } from "@/hooks/useAuth";
+import { MarketTicker, SeasonalGreeting } from "@/components/app/MarketTicker";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -93,6 +94,8 @@ function Index() {
           </div>
         </div>
       </header>
+
+      <div className="mx-auto max-w-6xl px-4 pt-3"><MarketTicker /><SeasonalGreeting /></div>
 
       <section className="relative flex min-h-[80vh] items-center justify-center overflow-hidden px-4">
         <CandleBackground />
