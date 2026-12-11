@@ -257,7 +257,7 @@ export function BotEngine() {
           <div>
             <h2 className="text-xl font-bold">Bot Control Center</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Manage and monitor your automated trading bots.
+              Gold-only fast scalping. The bot opens 5–8 positions together and calculates lot size automatically within a 1% combined risk cap.
             </p>
           </div>
           <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-400">
@@ -373,8 +373,8 @@ export function BotEngine() {
               </label>
 
               {[
-                ["stop_loss_pips", "Stop loss (pips)"],
-                ["take_profit_pips", "Take profit (pips)"],
+                ["stop_loss_pips", "Stop loss (Gold pips)"],
+                ["take_profit_pips", "Take profit (Gold pips)"],
                 ["max_open_trades", "Simultaneous positions (5–8)"],
                 ["max_daily_loss", "Maximum daily loss ($)"],
               ].map(([key, label]) => (
@@ -420,7 +420,7 @@ export function BotEngine() {
                   <div>
                     <h4 className="font-bold">{bot.name}</h4>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {bot.symbol} · {bot.timeframe} · {bot.lot_size} lots
+                      {bot.symbol} · {bot.timeframe} · automatic lot sizing
                     </p>
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
