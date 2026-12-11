@@ -3,7 +3,7 @@ alter table public.profiles
   add column if not exists is_suspended boolean not null default false,
   add column if not exists referral_code text unique;
 
-create table if not exists public.referral_settings (
+update public.profiles set referral_code = upper(substr(replace(id::text, '-', ''), 1, 10)) where referral_code is null;\n\ncreate table if not exists public.referral_settings (
   id boolean primary key default true check (id = true),
   cash_reward numeric(12,2) not null default 10,
   discount_percent numeric(5,2) not null default 10,
