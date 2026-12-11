@@ -42,7 +42,11 @@ function ReferralsPage() {
     if (referralResult.error || settingsResult.error || commissionResult.error || withdrawalResult.error) setError("Your referral link is ready. Referral earnings and withdrawals will appear after the required database updates are applied.");
     setLoading(false);
   }, [user]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const refreshId = window.setInterval(() => { void load(); }, 15000);
+    return () => window.clearInterval(refreshId);
+  }, [load]);
   const inviteUrl = code && typeof window !== "undefined" ? window.location.origin + "/register?ref=" + encodeURIComponent(code) : "";
   const copyInvite = async () => {
     if (!inviteUrl) return;
