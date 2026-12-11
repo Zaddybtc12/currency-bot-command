@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/app/AppLayout";
 import { ProductCard, orderStatusFor } from "@/components/app/ProductCard";
 import { AdminPriceEditor } from "@/components/app/AdminPriceEditor";
 import { BotEngine } from "@/components/app/BotEngine";
+import { LiveMarketChart } from "@/components/app/LiveMarketChart";
 import { BOTS } from "@/lib/catalog";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyOrders, usePrices } from "@/hooks/useStore";
@@ -26,6 +27,7 @@ function BotsPage() {
   return (
     <div>
       <PageHeader badge="Trading Bots" icon={Bot} title="AI Trading Bots" subtitle="Automated trading bots powered by AI. Choose your plan and start earning passively." />
+      <div className="mb-8"><LiveMarketChart /></div>
       {isAdmin && <AdminPriceEditor items={BOTS} prices={prices} />}
       <div className="grid gap-5 md:grid-cols-3">
         {BOTS.map((b) => (
