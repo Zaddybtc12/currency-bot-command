@@ -3,7 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PLAN_RULES, STRATEGIES, bestPlan, fetchQuote, getInstrument, DXY_YAHOO, INSTRUMENTS } from "@/lib/market";
 
 async function planFor(supabase: { from: Function } & any, userId: string) {
-  const { data } = await supabase.from("orders").select("product_id").eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
+  const { data, error } = await supabase.from("orders").select("product_id").eq("user_id", userId).eq("product_type", "bot").eq("status", "approved");
+  if (error) throw new Error(`Could not verify your bot plan: ${error.message}`);
   return bestPlan((data ?? []).map((r: { product_id: string }) => r.product_id));
 }
 
@@ -15,14 +16,14 @@ export interface BotInput {
 export function validateBotInput(d: BotInput, plan: string | null): string | null {
   if (!plan) return "You need an approved bot plan to create a bot.";
   const rules = PLAN_RULES[plan]!;
-  if (!d.name.trim() || d.name.length > 60) return "Enter a bot name (max 60 characters).";
-  if (!(d.strategy in STRATEGIES)) return "Choose a strategy.";
-  if (!getInstrument(d.symbol) || !rules.symbols.includes(d.symbol)) return `${d.symbol} is not included in your plan.`;
+  if (typeof d.name !== "string" || !d.name.trim() || d.name.trim().length > 60) return "Enter a bot name (max 60 characters).";
+  if (typeof d.strategy !== "string" || !Object.hasOwn(STRATEGIES, d.strategy)) return "Choose a strategy.";
+  if (typeof d.symbol !== "string" || !getInstrument(d.symbol) || !rules.symbols.includes(d.symbol)) return `${d.symbol} is not included in your plan.`;
   if (!["1m", "5m", "15m", "1h"].includes(d.timeframe)) return "Invalid timeframe.";
-  if (!(d.lot_size >= 0.01 && d.lot_size <= 10)) return "Lot size must be between 0.01 and 10.";
-  if (!(d.stop_loss_pips > 0) || !(d.take_profit_pips > 0)) return "Stop loss and take profit are required.";
-  if (!(d.max_open_trades >= 1 && d.max_open_trades <= 10)) return "Max open trades must be 1–10.";
-  if (!(d.max_daily_loss > 0)) return "Max daily loss must be greater than 0.";
+  if (!Number.isFinite(d.lot_size) || d.lot_size < 0.01 || d.lot_size > 10) return "Lot size must be between 0.01 and 10.";
+  if (!Number.isFinite(d.stop_loss_pips) || d.stop_loss_pips <= 0 || d.stop_loss_pips > 100000 || !Number.isFinite(d.take_profit_pips) || d.take_profit_pips <= 0 || d.take_profit_pips > 100000) return "Stop loss and take profit must be between 0 and 100,000 pips.";
+  if (!Number.isInteger(d.max_open_trades) || d.max_open_trades < 1 || d.max_open_trades > 10) return "Max open trades must be 1–10.";
+  if (!Number.isFinite(d.max_daily_loss) || d.max_daily_loss <= 0 || d.max_daily_loss > 1000000) return "Maximum daily loss must be greater than 0 and no more than 1,000,000.";
   return null;
 }
 
@@ -40,7 +41,8 @@ export const createBot = createServerFn({ method: "POST" })
     const plan = await planFor(context.supabase, context.userId);
     const err = validateBotInput(data, plan);
     if (err) throw new Error(err);
-    const { count } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+    const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+    if (countError) throw new Error(`Could not verify your bot limit: ${countError.message}`);
     if ((count ?? 0) >= PLAN_RULES[plan!]!.maxBots) throw new Error(`Your plan allows ${PLAN_RULES[plan!]!.maxBots} bot(s).`);
     const { error } = await context.supabase.from("bots").insert({ ...data, name: data.name.trim(), plan_id: plan!, user_id: context.userId, status: "stopped", mode: "paper" });
     if (error) throw new Error(error.message);
@@ -52,12 +54,21 @@ export const controlBot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { botId: string; action: Action }) => d)
   .handler(async ({ data, context }) => {
-    const { data: bot } = await context.supabase.from("bots").select("*").eq("id", data.botId).eq("user_id", context.userId).maybeSingle();
+    if (!data || typeof data.botId !== "string" || !["start", "stop", "pause", "resume", "delete"].includes(data.action)) {
+      throw new Error("Invalid bot action.");
+    }
+    const { data: bot, error: botError } = await context.supabase.from("bots").select("*").eq("id", data.botId).eq("user_id", context.userId).maybeSingle();
+    if (botError) throw new Error(botError.message);
     if (!bot) throw new Error("Bot not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const log = (message: string) => supabaseAdmin.from("bot_logs").insert({ bot_id: bot.id, user_id: bot.user_id, level: "info", message });
     if (data.action === "delete") {
-      await supabaseAdmin.from("bots").delete().eq("id", bot.id);
+      if (bot.status === "running") throw new Error("Stop the bot before deleting it.");
+      const { count, error: tradesError } = await supabaseAdmin.from("trades").select("id", { count: "exact", head: true }).eq("bot_id", bot.id);
+      if (tradesError) throw new Error(tradesError.message);
+      if ((count ?? 0) > 0) throw new Error("This bot has trade history and cannot be deleted. Keep it stopped to preserve your records.");
+      const { error: deleteError } = await supabaseAdmin.from("bots").delete().eq("id", bot.id).eq("user_id", context.userId);
+      if (deleteError) throw new Error(deleteError.message);
       return { ok: true };
     }
     const allowed: Record<string, string[]> = { start: ["stopped"], pause: ["running"], resume: ["paused"], stop: ["running", "paused"] };
@@ -65,6 +76,9 @@ export const controlBot = createServerFn({ method: "POST" })
     if (data.action === "start" || data.action === "resume") {
       const plan = await planFor(context.supabase, context.userId);
       if (!plan || !PLAN_RULES[plan]!.symbols.includes(bot.symbol)) throw new Error("Your plan no longer covers this bot.");
+      const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+      if (countError) throw new Error(countError.message);
+      if ((count ?? 0) > PLAN_RULES[plan]!.maxBots) throw new Error("Your current plan's bot limit is lower than your existing bot count.");
     }
     const status = data.action === "start" || data.action === "resume" ? "running" : data.action === "pause" ? "paused" : "stopped";
     await supabaseAdmin.from("bots").update({ status, last_error: null, last_tick_at: null }).eq("id", bot.id);
