@@ -19,7 +19,7 @@ function decodeCalendarText(value: string): string {
 }
 
 function readCell(row: string, cell: string): string {
-  const pattern = new RegExp("<td[^>]*class=[^>]*calendar__" + cell + "[^>]*>([\\\\s\\\\S]*?)</td>", "i");
+  const pattern = new RegExp("<td[^>]*class=[^>]*calendar__" + cell + "[^>]*>([\\s\\S]*?)</td>", "i");
   const match = row.match(pattern);
   return match ? decodeCalendarText(match[1]) : "";
 }
