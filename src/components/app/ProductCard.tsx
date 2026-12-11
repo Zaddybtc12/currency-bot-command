@@ -57,7 +57,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
 
 const PLAN_MONTHS: Record<string, number> = {
   "starter-bot": 1, "pro-bot": 4, "elite-bot": 12,
-  "starter-signals": 1, "pro-signals": 4, "elite-signals": 12,
+  "starter-signals": 1, "pro-signals": 4, "elite-vip-signals": 12,
 };
 
 function orderExpiry(order: OrderForStatus, productId: string) {
