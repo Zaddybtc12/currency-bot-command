@@ -19,7 +19,7 @@ function decodeCalendarText(value: string): string {
 }
 
 function readCell(row: string, cell: string): string {
-  const pattern = new RegExp('<td[^>]*class=["\\'][^"\\']*calendar__' + cell + '[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/td>', "i");
+  const pattern = new RegExp("<td[^>]*class=[^>]*calendar__" + cell + "[^>]*>([\\\\s\\\\S]*?)</td>", "i");
   const match = row.match(pattern);
   return match ? decodeCalendarText(match[1]) : "";
 }
@@ -35,7 +35,8 @@ function parseForexFactoryMonth(html: string, year: number, monthIndex: number):
     if (dateCell) currentDate = dateCell;
     let date = datetime;
     if (!date && currentDate) {
-      const parsed = new Date(currentDate + " " + year);
+      const timeCell = readCell(row, "time");
+      const parsed = new Date(currentDate + " " + year + " " + (timeCell && timeCell !== "All Day" ? timeCell : "00:00"));
       if (Number.isFinite(parsed.getTime())) date = parsed.toISOString();
     }
     if (!date || !Number.isFinite(new Date(date).getTime())) continue;
