@@ -13,10 +13,19 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as NewsRouteImport } from './routes/news'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RiskCalculatorRouteImport } from './routes/risk-calculator'
+import { Route as AuthenticatedAccountManagementRouteImport } from './routes/_authenticated/account-management'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedBotsRouteImport } from './routes/_authenticated/bots'
+import { Route as AuthenticatedLivePredictionsRouteImport } from './routes/_authenticated/live-predictions'
+import { Route as AuthenticatedManualPredictionRouteImport } from './routes/_authenticated/manual-prediction'
 import { Route as AuthenticatedMentorshipRouteImport } from './routes/_authenticated/mentorship'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedPaymentRouteImport } from './routes/_authenticated/payment'
+import { Route as AuthenticatedSignalBroadcastRouteImport } from './routes/_authenticated/signal-broadcast'
 import { Route as AuthenticatedSignalsRouteImport } from './routes/_authenticated/signals'
 import { Route as ApiPublicEngineTickRouteImport } from './routes/api/public/engine-tick'
 
@@ -39,6 +48,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsRoute = NewsRouteImport.update({
+  id: '/news',
+  path: '/news',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -49,16 +63,61 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RiskCalculatorRoute = RiskCalculatorRouteImport.update({
+  id: '/risk-calculator',
+  path: '/risk-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountManagementRoute =
+  AuthenticatedAccountManagementRouteImport.update({
+    id: '/account-management',
+    path: '/account-management',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedBotsRoute = AuthenticatedBotsRouteImport.update({
   id: '/bots',
   path: '/bots',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLivePredictionsRoute =
+  AuthenticatedLivePredictionsRouteImport.update({
+    id: '/live-predictions',
+    path: '/live-predictions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedManualPredictionRoute =
+  AuthenticatedManualPredictionRouteImport.update({
+    id: '/manual-prediction',
+    path: '/manual-prediction',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMentorshipRoute = AuthenticatedMentorshipRouteImport.update({
   id: '/mentorship',
   path: '/mentorship',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPaymentRoute = AuthenticatedPaymentRouteImport.update({
+  id: '/payment',
+  path: '/payment',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSignalBroadcastRoute =
+  AuthenticatedSignalBroadcastRouteImport.update({
+    id: '/signal-broadcast',
+    path: '/signal-broadcast',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSignalsRoute = AuthenticatedSignalsRouteImport.update({
   id: '/signals',
   path: '/signals',
@@ -74,10 +133,19 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/news': typeof NewsRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/risk-calculator': typeof RiskCalculatorRoute
+  '/account-management': typeof AuthenticatedAccountManagementRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/bots': typeof AuthenticatedBotsRoute
+  '/live-predictions': typeof AuthenticatedLivePredictionsRoute
+  '/manual-prediction': typeof AuthenticatedManualPredictionRoute
   '/mentorship': typeof AuthenticatedMentorshipRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/payment': typeof AuthenticatedPaymentRoute
+  '/signal-broadcast': typeof AuthenticatedSignalBroadcastRoute
   '/signals': typeof AuthenticatedSignalsRoute
   '/api/public/engine-tick': typeof ApiPublicEngineTickRoute
 }
@@ -85,10 +153,19 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/news': typeof NewsRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/risk-calculator': typeof RiskCalculatorRoute
+  '/account-management': typeof AuthenticatedAccountManagementRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/bots': typeof AuthenticatedBotsRoute
+  '/live-predictions': typeof AuthenticatedLivePredictionsRoute
+  '/manual-prediction': typeof AuthenticatedManualPredictionRoute
   '/mentorship': typeof AuthenticatedMentorshipRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
+  '/payment': typeof AuthenticatedPaymentRoute
+  '/signal-broadcast': typeof AuthenticatedSignalBroadcastRoute
   '/signals': typeof AuthenticatedSignalsRoute
   '/api/public/engine-tick': typeof ApiPublicEngineTickRoute
 }
@@ -98,10 +175,19 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/news': typeof NewsRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/risk-calculator': typeof RiskCalculatorRoute
+  '/_authenticated/account-management': typeof AuthenticatedAccountManagementRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/bots': typeof AuthenticatedBotsRoute
+  '/_authenticated/live-predictions': typeof AuthenticatedLivePredictionsRoute
+  '/_authenticated/manual-prediction': typeof AuthenticatedManualPredictionRoute
   '/_authenticated/mentorship': typeof AuthenticatedMentorshipRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/payment': typeof AuthenticatedPaymentRoute
+  '/_authenticated/signal-broadcast': typeof AuthenticatedSignalBroadcastRoute
   '/_authenticated/signals': typeof AuthenticatedSignalsRoute
   '/api/public/engine-tick': typeof ApiPublicEngineTickRoute
 }
@@ -111,10 +197,19 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/login'
+    | '/news'
     | '/register'
     | '/reset-password'
+    | '/risk-calculator'
+    | '/account-management'
+    | '/admin'
     | '/bots'
+    | '/live-predictions'
+    | '/manual-prediction'
     | '/mentorship'
+    | '/notifications'
+    | '/payment'
+    | '/signal-broadcast'
     | '/signals'
     | '/api/public/engine-tick'
   fileRoutesByTo: FileRoutesByTo
@@ -122,10 +217,19 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/login'
+    | '/news'
     | '/register'
     | '/reset-password'
+    | '/risk-calculator'
+    | '/account-management'
+    | '/admin'
     | '/bots'
+    | '/live-predictions'
+    | '/manual-prediction'
     | '/mentorship'
+    | '/notifications'
+    | '/payment'
+    | '/signal-broadcast'
     | '/signals'
     | '/api/public/engine-tick'
   id:
@@ -134,10 +238,19 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/forgot-password'
     | '/login'
+    | '/news'
     | '/register'
     | '/reset-password'
+    | '/risk-calculator'
+    | '/_authenticated/account-management'
+    | '/_authenticated/admin'
     | '/_authenticated/bots'
+    | '/_authenticated/live-predictions'
+    | '/_authenticated/manual-prediction'
     | '/_authenticated/mentorship'
+    | '/_authenticated/notifications'
+    | '/_authenticated/payment'
+    | '/_authenticated/signal-broadcast'
     | '/_authenticated/signals'
     | '/api/public/engine-tick'
   fileRoutesById: FileRoutesById
@@ -147,8 +260,10 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  NewsRoute: typeof NewsRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RiskCalculatorRoute: typeof RiskCalculatorRoute
   ApiPublicEngineTickRoute: typeof ApiPublicEngineTickRoute
 }
 
@@ -182,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/news': {
+      id: '/news'
+      path: '/news'
+      fullPath: '/news'
+      preLoaderRoute: typeof NewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -196,6 +318,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/risk-calculator': {
+      id: '/risk-calculator'
+      path: '/risk-calculator'
+      fullPath: '/risk-calculator'
+      preLoaderRoute: typeof RiskCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account-management': {
+      id: '/_authenticated/account-management'
+      path: '/account-management'
+      fullPath: '/account-management'
+      preLoaderRoute: typeof AuthenticatedAccountManagementRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/bots': {
       id: '/_authenticated/bots'
       path: '/bots'
@@ -203,11 +346,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBotsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/live-predictions': {
+      id: '/_authenticated/live-predictions'
+      path: '/live-predictions'
+      fullPath: '/live-predictions'
+      preLoaderRoute: typeof AuthenticatedLivePredictionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/manual-prediction': {
+      id: '/_authenticated/manual-prediction'
+      path: '/manual-prediction'
+      fullPath: '/manual-prediction'
+      preLoaderRoute: typeof AuthenticatedManualPredictionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/mentorship': {
       id: '/_authenticated/mentorship'
       path: '/mentorship'
       fullPath: '/mentorship'
       preLoaderRoute: typeof AuthenticatedMentorshipRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payment': {
+      id: '/_authenticated/payment'
+      path: '/payment'
+      fullPath: '/payment'
+      preLoaderRoute: typeof AuthenticatedPaymentRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/signal-broadcast': {
+      id: '/_authenticated/signal-broadcast'
+      path: '/signal-broadcast'
+      fullPath: '/signal-broadcast'
+      preLoaderRoute: typeof AuthenticatedSignalBroadcastRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/signals': {
@@ -228,14 +406,28 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountManagementRoute: typeof AuthenticatedAccountManagementRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedBotsRoute: typeof AuthenticatedBotsRoute
+  AuthenticatedLivePredictionsRoute: typeof AuthenticatedLivePredictionsRoute
+  AuthenticatedManualPredictionRoute: typeof AuthenticatedManualPredictionRoute
   AuthenticatedMentorshipRoute: typeof AuthenticatedMentorshipRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedPaymentRoute: typeof AuthenticatedPaymentRoute
+  AuthenticatedSignalBroadcastRoute: typeof AuthenticatedSignalBroadcastRoute
   AuthenticatedSignalsRoute: typeof AuthenticatedSignalsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountManagementRoute: AuthenticatedAccountManagementRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedBotsRoute: AuthenticatedBotsRoute,
+  AuthenticatedLivePredictionsRoute: AuthenticatedLivePredictionsRoute,
+  AuthenticatedManualPredictionRoute: AuthenticatedManualPredictionRoute,
   AuthenticatedMentorshipRoute: AuthenticatedMentorshipRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedPaymentRoute: AuthenticatedPaymentRoute,
+  AuthenticatedSignalBroadcastRoute: AuthenticatedSignalBroadcastRoute,
   AuthenticatedSignalsRoute: AuthenticatedSignalsRoute,
 }
 
@@ -247,8 +439,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  NewsRoute: NewsRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RiskCalculatorRoute: RiskCalculatorRoute,
   ApiPublicEngineTickRoute: ApiPublicEngineTickRoute,
 }
 export const routeTree = rootRouteImport
