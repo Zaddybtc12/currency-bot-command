@@ -10,7 +10,10 @@ type Order = Pick<
   "id" | "user_name" | "user_email" | "product_name" | "product_type" |
   "amount" | "payment_method" | "note" | "status" | "created_at"
 >;
-type AdminProfile = { id: string; full_name: string | null; email: string | null; phone: string | null; is_suspended?: boolean; referral_code?: string | null };\ntype ReferralRow = { id: string; referrer_user_id: string; referred_user_id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string };\ntype AdminRole = { user_id: string; role: string };\ntype AccountRequest = Pick<
+type AdminProfile = { id: string; full_name: string | null; email: string | null; phone: string | null; is_suspended?: boolean; referral_code?: string | null };
+type ReferralRow = { id: string; referrer_user_id: string; referred_user_id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string };
+type AdminRole = { user_id: string; role: string };
+type AccountRequest = Pick<
   Database["public"]["Tables"]["account_requests"]["Row"],
   "id" | "user_id" | "full_name" | "whatsapp_number" | "broker_name" |
   "trading_server" | "mt5_login_id" | "account_balance" | "status" | "created_at"
@@ -35,7 +38,13 @@ function AdminPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");\n  const [profiles, setProfiles] = useState<AdminProfile[]>([]);\n  const [adminRoles, setAdminRoles] = useState<AdminRole[]>([]);\n  const [referrals, setReferrals] = useState<ReferralRow[]>([]);\n  const [cashReward, setCashReward] = useState("10");\n  const [discountPercent, setDiscountPercent] = useState("10");\n  const [userSearch, setUserSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [profiles, setProfiles] = useState<AdminProfile[]>([]);
+  const [adminRoles, setAdminRoles] = useState<AdminRole[]>([]);
+  const [referrals, setReferrals] = useState<ReferralRow[]>([]);
+  const [cashReward, setCashReward] = useState("10");
+  const [discountPercent, setDiscountPercent] = useState("10");
+  const [userSearch, setUserSearch] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,7 +82,24 @@ function AdminPage() {
     else if (!authLoading) setLoading(false);
   }, [authLoading, isAdmin, load]);
 
-  async function toggleSuspension(profile: AdminProfile) {\n    if (adminRoles.some((r) => r.user_id === profile.id && r.role === "admin")) { setError("Admin accounts cannot be suspended."); return; }\n    setBusy(profile.id); setError(""); setNotice("");\n    const next = !profile.is_suspended;\n    const { error: e } = await (supabase as any).from("profiles").update({ is_suspended: next }).eq("id", profile.id);\n    if (e) setError(e.message); else { setNotice(next ? "User suspended." : "User reactivated."); await load(); }\n    setBusy(null);\n  }\n  async function saveReferralSettings() {\n    const cash = Number(cashReward); const discount = Number(discountPercent);\n    if (!Number.isFinite(cash) || cash < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) { setError("Enter a valid reward and discount (0–100%)."); return; }\n    setBusy("referral-settings"); setError("");\n    const { error: e } = await (supabase as any).from("referral_settings").upsert({ id: true, cash_reward: cash, discount_percent: discount, updated_at: new Date().toISOString() });\n    if (e) setError(e.message); else setNotice("Referral settings saved.");\n    setBusy(null);\n  }\n\n  async function updateOrder(id: string, status: "approved" | "rejected") {
+  async function toggleSuspension(profile: AdminProfile) {
+    if (adminRoles.some((r) => r.user_id === profile.id && r.role === "admin")) { setError("Admin accounts cannot be suspended."); return; }
+    setBusy(profile.id); setError(""); setNotice("");
+    const next = !profile.is_suspended;
+    const { error: e } = await (supabase as any).from("profiles").update({ is_suspended: next }).eq("id", profile.id);
+    if (e) setError(e.message); else { setNotice(next ? "User suspended." : "User reactivated."); await load(); }
+    setBusy(null);
+  }
+  async function saveReferralSettings() {
+    const cash = Number(cashReward); const discount = Number(discountPercent);
+    if (!Number.isFinite(cash) || cash < 0 || !Number.isFinite(discount) || discount < 0 || discount > 100) { setError("Enter a valid reward and discount (0–100%)."); return; }
+    setBusy("referral-settings"); setError("");
+    const { error: e } = await (supabase as any).from("referral_settings").upsert({ id: true, cash_reward: cash, discount_percent: discount, updated_at: new Date().toISOString() });
+    if (e) setError(e.message); else setNotice("Referral settings saved.");
+    setBusy(null);
+  }
+
+  async function updateOrder(id: string, status: "approved" | "rejected") {
     setBusy(id);
     setError("");
     setNotice("");
