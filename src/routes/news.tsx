@@ -80,9 +80,23 @@ function NewsPage() {
     return () => window.clearInterval(timer);
   }, [load, authLoading]);
 
+  const displayEvents = useMemo(() => {
+    const groups = new Map<string, NewsEvent[]>();
+    for (const event of events) {
+      const day = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date(event.event_time));
+      const key = event.title.trim().toLowerCase() + "|" + event.currency.trim().toUpperCase() + "|" + day;
+      groups.set(key, [...(groups.get(key) ?? []), event]);
+    }
+    return [...groups.entries()].map(([key, group]) => {
+      const stable = group.find((event) => event.external_key === key);
+      return stable ?? group.sort((a, b) => new Date(b.event_time).getTime() - new Date(a.event_time).getTime())[0];
+    }).sort((a, b) => new Date(a.event_time).getTime() - new Date(b.event_time).getTime());
+  }, [events]);
   const now = Date.now();
-  const upcoming = useMemo(() => events.filter((event) => new Date(event.event_time).getTime() >= now), [events, now]);
-  const past = useMemo(() => events.filter((event) => new Date(event.event_time).getTime() < now).reverse(), [events, now]);
+  const upcoming = useMemo(() => displayEvents.filter((event) => new Date(event.event_time).getTime() >= now), [displayEvents, now]);
+  const past = useMemo(() => displayEvents.filter((event) => new Date(event.event_time).getTime() < now).reverse(), [displayEvents, now]);
   const monthLabel = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   return (
@@ -110,7 +124,7 @@ function NewsPage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Upcoming high impact</p><p className="mt-2 text-3xl font-bold">{upcoming.length}</p></div>
-        <div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">High-impact events this month</p><p className="mt-2 text-3xl font-bold">{events.length}</p></div>
+        <div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">High-impact events this month</p><p className="mt-2 text-3xl font-bold">{displayEvents.length}</p></div>
         <div className="rounded-2xl glass p-5"><p className="text-sm text-muted-foreground">Released / past events</p><p className="mt-2 text-3xl font-bold">{past.length}</p></div>
       </div>
 
@@ -122,9 +136,9 @@ function NewsPage() {
           <span className="text-xs text-muted-foreground">{syncing ? "Syncing live feed…" : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true }) + " WAT"}` : "Waiting for update"}</span>
         </div>
         {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading monthly economic calendar…</p> :
-          events.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No high-impact events are saved for {monthLabel} yet. Try refreshing again shortly.</p> :
+          displayEvents.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No high-impact events are saved for {monthLabel} yet. Try refreshing again shortly.</p> :
           <div className="space-y-3">
-            {events.map((event) => {
+            {displayEvents.map((event) => {
               const released = new Date(event.event_time).getTime() < now;
               return (
                 <article key={event.id} className="rounded-xl border border-border p-4">
