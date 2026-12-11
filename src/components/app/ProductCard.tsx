@@ -55,10 +55,37 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
   );
 }
 
+const PLAN_MONTHS: Record<string, number> = {
+  "starter-bot": 1, "pro-bot": 4, "elite-bot": 12,
+  "starter-signals": 1, "pro-signals": 4, "elite-signals": 12,
+};
+
+function orderExpiry(order: OrderForStatus, productId: string) {
+  if (order.expires_at) {
+    const explicit = new Date(order.expires_at);
+    return Number.isNaN(explicit.getTime()) ? null : explicit;
+  }
+  const months = PLAN_MONTHS[productId];
+  const startValue = order.activated_at ?? order.created_at;
+  if (!months || !startValue) return null;
+  const expiry = new Date(startValue);
+  if (Number.isNaN(expiry.getTime())) return null;
+  const day = expiry.getUTCDate();
+  expiry.setUTCDate(1);
+  expiry.setUTCMonth(expiry.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth() + 1, 0)).getUTCDate();
+  expiry.setUTCDate(Math.min(day, lastDay));
+  return expiry;
+}
+
 export function subscriptionFor(orders: OrderForStatus[] | undefined, productId: string) {
   const now = Date.now();
   return (orders ?? [])
-    .filter((order) => order.product_id === productId && order.status === "approved" && (!order.expires_at || new Date(order.expires_at).getTime() > now))
+    .filter((order) => {
+      if (order.product_id !== productId || order.status !== "approved") return false;
+      const expiry = orderExpiry(order, productId);
+      return !!expiry && expiry.getTime() > now;
+    })
     .sort((a, b) => new Date(b.activated_at ?? b.created_at ?? 0).getTime() - new Date(a.activated_at ?? a.created_at ?? 0).getTime())[0] ?? null;
 }
 
