@@ -7,7 +7,7 @@ import {
   closeTrade,
   getBotPlan,
   tickMyBots,
-} from "@/server/engine.functions";
+} from "@/lib/engine.functions";
 import { INSTRUMENTS, STRATEGIES } from "@/lib/market";
 
 type BotRow = {
