@@ -225,7 +225,8 @@ export function BotEngine() {
   }
 
   return (
-    <section className="mt-10 space-y-6">\n      <LiveMarketChart />
+    <section className="mt-10 space-y-6">
+
       <div className="rounded-2xl glass p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
