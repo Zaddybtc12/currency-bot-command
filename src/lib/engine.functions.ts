@@ -147,6 +147,12 @@ export const closeTrade = createServerFn({ method: "POST" })
 export const tickMyBots = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const activePlan = await planFor(context.supabase, context.userId);
+    if (!activePlan) {
+      const { error: pauseError } = await context.supabase.from("bots").update({ status: "paused" }).eq("user_id", context.userId).eq("status", "running");
+      if (pauseError) throw new Error(pauseError.message);
+      return { ticked: 0, paused: true };
+    }
     const { data: bots, error: botsError } = await context.supabase.from("bots").select("*").eq("user_id", context.userId).eq("status", "running");
     if (botsError) throw new Error(botsError.message);
     if (!bots?.length) return { ticked: 0 };
