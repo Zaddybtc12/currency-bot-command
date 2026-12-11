@@ -13,7 +13,8 @@ const NAV = [
   { label: "Mentorship", path: "/mentorship", icon: GraduationCap },
   { label: "News", path: "/news", icon: Newspaper },
   { label: "Live AI", path: "/live-predictions", icon: Brain },
-  { label: "Account", path: "/account-management", icon: User },\n  { label: "Referrals", path: "/referrals", icon: Gift },
+  { label: "Account", path: "/account-management", icon: User },
+  { label: "Referrals", path: "/referrals", icon: Gift },
 ] as const;
 const ADMIN = [
   { label: "Admin", mobile: "Admin", path: "/admin", icon: Shield },
