@@ -21,7 +21,7 @@ export function LiveSignalScanner() {
         <button type="button" onClick={() => void refetch()} disabled={isFetching} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />Refresh</button>
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error instanceof Error ? error.message : "Could not load live signals."}</p>}
-      {isLoading ? <p className="mt-5 text-sm text-muted-foreground">Scanning Gold and major forex pairs…</p> : (
+      {isLoading ? <p className="mt-5 text-sm text-muted-foreground">Scanning Gold, US100 and major forex pairs…</p> : (
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {(data?.signals ?? []).map((signal) => {
             const buy = signal.direction === "BUY";
@@ -45,7 +45,7 @@ export function LiveSignalScanner() {
           })}
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Gold uses the GC=F futures feed as a market proxy; prices can differ from broker XAUUSD. Verify spreads and prices with your broker before trading.</p>
+      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Active setups use a fixed 100-pip stop loss and 300-pip take profit. Pip size is instrument-specific: US100 uses 1 index point per pip; Gold uses $0.10 per pip; FX pairs use their standard pip. Gold uses GC=F futures and US100 uses the Nasdaq 100 index (^NDX) as market proxies; prices can differ from broker symbols. Verify quotes and contract specifications with your broker before trading.</p>
       {dataUpdatedAt > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Scanner refreshed {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}
     </section>
   );
