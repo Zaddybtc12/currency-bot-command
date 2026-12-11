@@ -181,23 +181,18 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   };
 }
 
-// The live orders table may not yet have the expires_at migration applied.
-    // Until then, enforce each signal plan's term from the order timestamp without
-    // querying a column that does not exist. Unknown plans fail closed.
+export const scanLiveSignals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
     const SIGNAL_PLAN_MONTHS: Record<string, number> = {
-      "starter-signals": 1,
-      "pro-signals": 4,
-      "elite-vip-signals": 12,
+      "starter-signals": 1, "pro-signals": 4, "elite-vip-signals": 12,
     };
     const { data: approvedSignalOrders, error: accessError } = await context.supabase
-      .from("orders")
-      .select("id, product_id, created_at")
-      .eq("user_id", context.userId)
-      .eq("product_type", "signal")
-      .eq("status", "approved");
+      .from("orders").select("id, product_id, created_at")
+      .eq("user_id", context.userId).eq("product_type", "signal").eq("status", "approved");
     if (accessError) throw new Error("Could not verify your signal subscription.");
     const now = new Date();
-    const hasActiveSignalSubscription = (approvedSignalOrders ?? []).some((order) => {
+    const hasActiveSignalSubscription = (approvedSignalOrders ?? []).some((order: { product_id: string; created_at: string | null }) => {
       const months = SIGNAL_PLAN_MONTHS[order.product_id];
       if (!months || !order.created_at) return false;
       const start = new Date(order.created_at);
@@ -218,8 +213,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
           symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
           direction: "WAIT" as const, confidence: 0, price: "Unavailable", entry: null,
           stopLoss: null, takeProfit: null, takeProfit2: null,
-          reason: error instanceof Error ? error.message : "Market data unavailable.",
-          updatedAt: null,
+          reason: error instanceof Error ? error.message : "Market data unavailable.", updatedAt: null,
         };
       }
     }));
