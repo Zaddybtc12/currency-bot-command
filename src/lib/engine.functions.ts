@@ -60,7 +60,7 @@ export const createBot = createServerFn({ method: "POST" })
     const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
     if (countError) throw new Error(`Could not verify your bot limit: ${countError.message}`);
     if ((count ?? 0) >= PLAN_RULES[plan!]!.maxBots) throw new Error(`Your plan allows ${PLAN_RULES[plan!]!.maxBots} bot(s).`);
-    const { error } = await context.supabase.from("bots").insert({ ...data, name: data.name.trim(), plan_id: plan!, user_id: context.userId, status: "stopped", mode: "paper" });
+    const { error } = await context.supabase.from("bots").insert({ ...data, name: data.name.trim(), plan_id: plan!, user_id: context.userId, status: "stopped", mode: "paper", paper_balance: 20 });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
