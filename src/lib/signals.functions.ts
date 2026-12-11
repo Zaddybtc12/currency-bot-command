@@ -29,8 +29,8 @@ function atr(candles: Candle[], period = 14) {
 
 async function scan(symbol: typeof WATCHLIST[number]) {
   const instrument = getInstrument(symbol)!;
-  // Gold signals use XAU/USD spot candles and a refreshed live spot quote, not the old GC=F futures proxy.
-  const candleSymbol = symbol === "XAU/USD" ? "XAUUSD=X" : instrument.yahoo;
+  // Yahoo Finance does not provide the XAUUSD=X ticker reliably (HTTP 404). Use its supported Gold futures candles for technical confirmation, while keeping the displayed quote and trade levels on the live XAU/USD spot feed.
+  const candleSymbol = symbol === "XAU/USD" ? "GC=F" : instrument.yahoo;
   const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
   const liveQuote = symbol === "XAU/USD" ? await fetchGoldSpotQuote() : null;
   const price = liveQuote?.price ?? candlePrice;
@@ -104,7 +104,7 @@ export const getLiveChartData = createServerFn({ method: "GET" })
     }
     const symbol = data.symbol as typeof WATCHLIST[number];
     const instrument = getInstrument(symbol)!;
-    const candleSymbol = symbol === "XAU/USD" ? "XAUUSD=X" : instrument.yahoo;
+    const candleSymbol = symbol === "XAU/USD" ? "GC=F" : instrument.yahoo;
     const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
     const liveQuote = symbol === "XAU/USD" ? await fetchGoldSpotQuote() : null;
     const price = liveQuote?.price ?? candlePrice;
