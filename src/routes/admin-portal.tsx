@@ -9,7 +9,8 @@ type Order = {
   product_name: string; product_type: string; amount: number | string;
   payment_method: string; note: string | null; status: string; created_at: string;
 };
-type UserProfile = { id: string; full_name: string; email: string; phone: string; country: string; created_at: string; is_suspended?: boolean; referral_code?: string };\ntype ReferralRecord = { id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string; created_at: string; referrer_user_id: string; referred_user_id: string };
+type UserProfile = { id: string; full_name: string; email: string; phone: string; country: string; created_at: string; is_suspended?: boolean; referral_code?: string };
+type ReferralRecord = { id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string; created_at: string; referrer_user_id: string; referred_user_id: string };
 type UserRole = { user_id: string; role: string };
 type BotRecord = { id: string; user_id: string; name: string; plan_id: string; symbol: string; strategy: string; status: string; mode: string; paper_balance: number | string; created_at: string };
 type TradeRecord = { id: string; user_id: string; bot_id: string; symbol: string; side: string; lot_size: number | string; entry_price: number | string; exit_price: number | string | null; pnl: number | string | null; status: string; opened_at: string; closed_at: string | null };
