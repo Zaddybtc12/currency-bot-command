@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Check, Clock, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Accent } from "@/lib/catalog";
@@ -12,29 +11,12 @@ const ACCENT: Record<Accent, string> = {
 type SubscriptionOrder = { activated_at?: string | null; expires_at?: string | null };
 type OrderForStatus = { product_id: string; status: string; created_at?: string; activated_at?: string | null; expires_at?: string | null };
 
-function useCountdown(expiresAt?: string | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!expiresAt) return null;
-  const remaining = new Date(expiresAt).getTime() - now;
-  if (!Number.isFinite(remaining) || remaining <= 0) return null;
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
-  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-  const seconds = Math.floor((remaining % 60_000) / 1000);
-  return { days, hours, minutes, seconds };
-}
-
 export function ProductCard({ name, price, tagline, features, accent, popular, status, durationMonths, subscription, onBuy }: {
   name: string; price: number; tagline: string; features: string[]; accent: Accent; popular?: boolean;
   status: "approved" | "pending" | null; durationMonths?: number; subscription?: SubscriptionOrder | null; onBuy: () => void;
 }) {
-  const countdown = useCountdown(subscription?.expires_at);
   if (status === "pending" || status === "approved") {
-    const approved = status === "approved" && (!subscription?.expires_at || !!countdown);
+    const approved = status === "approved" && (!subscription?.expires_at || new Date(subscription.expires_at).getTime() > Date.now());
     return (
       <section className="flex min-h-64 flex-col items-center justify-center rounded-3xl glass border border-border p-6 text-center">
         <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full ${approved ? "bg-success/15 text-success" : "bg-amber/15 text-amber"}`}>
@@ -44,7 +26,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
         <p className="mt-2 text-sm font-semibold">{approved ? "Subscription active" : "Payment pending approval"}</p>
         {approved ? (
           <>
-            {subscription?.expires_at ? <><p className="mt-2 text-sm text-muted-foreground">Access expires on {new Date(subscription.expires_at).toLocaleDateString()}.</p><div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3"><p className="text-xs text-muted-foreground">Time remaining</p><p className="mt-1 text-lg font-black tabular-nums">{countdown?.days ?? 0}d {countdown?.hours ?? 0}h {countdown?.minutes ?? 0}m {countdown?.seconds ?? 0}s</p></div></> : <p className="mt-2 text-sm font-semibold text-primary">Lifetime access</p>}
+            {subscription?.expires_at ? <p className="mt-2 text-sm text-muted-foreground">Access valid until {new Date(subscription.expires_at).toLocaleDateString()}.</p> : <p className="mt-2 text-sm font-semibold text-primary">{durationMonths ? `${durationMonths} ${durationMonths === 1 ? "month" : "months"} of access` : "Lifetime access"}</p>}
             {subscription?.activated_at && <p className="mt-3 text-xs text-muted-foreground">Activated: {new Date(subscription.activated_at).toLocaleDateString()}</p>}
           </>
         ) : (
