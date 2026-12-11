@@ -17,9 +17,9 @@ function RiskCalculatorPage() {
   const [symbol, setSymbol] = useState("EUR/USD");
   const [balance, setBalance] = useState("5000");
   const [riskPercent, setRiskPercent] = useState("1");
-  const [entry, setEntry] = useState("1.08500");
-  const [stop, setStop] = useState("1.08000");
-  const [target, setTarget] = useState("1.09500");
+  const [entry, setEntry] = useState("");
+  const [stop, setStop] = useState("");
+  const [target, setTarget] = useState("");
 
   const instrument = INSTRUMENTS.find((item) => item.symbol === symbol) ?? INSTRUMENTS[0]!;
   const result = useMemo(() => {
@@ -42,7 +42,6 @@ function RiskCalculatorPage() {
       stopPips,
       pipUsd,
       lots,
-      units: lots * 100000,
       rewardPips,
       rewardRisk: hasTarget ? rewardPips / stopPips : null,
       potentialReward: hasTarget ? rewardPips * pipUsd * lots : null,
@@ -83,7 +82,7 @@ function RiskCalculatorPage() {
               <div className="mt-5 rounded-xl border border-primary/30 bg-primary/5 p-4">
                 <p className="text-sm text-muted-foreground">Estimated position size</p>
                 <p className="mt-1 text-4xl font-black text-primary">{result.lots.toFixed(3)} lots</p>
-                <p className="mt-1 text-xs text-muted-foreground">Approx. {Math.round(result.units).toLocaleString()} units</p>
+                
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-background/50 p-4"><p className="text-xs text-muted-foreground">Amount at risk</p><p className="mt-1 text-xl font-bold">{money(result.riskUsd)}</p></div>
