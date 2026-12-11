@@ -104,6 +104,7 @@ export function BotEngine() {
           .from("bots")
           .select("*")
           .eq("user_id", auth.user.id)
+          .neq("status", "deleted")
           .order("created_at", { ascending: false }),
         supabase
           .from("trades")
@@ -560,7 +561,7 @@ export function BotEngine() {
                     className={`${buttonClass} text-red-400`}
                     disabled={busy === bot.id || bot.status === "running"}
                     onClick={() => {
-                      if (window.confirm("Permanently delete this bot?")) {
+                      if (window.confirm("Remove this bot from your bot list? Its trade history will be preserved. Stop it first if it has open trades.")) {
                         void perform(bot.id, () => controlBot({ data: { botId: bot.id, action: "delete" } }), "Bot deleted.");
                       }
                     }}
