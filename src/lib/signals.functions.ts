@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { INSTRUMENTS, fetchCandles, getInstrument, strategySignal, timeframeMs, type Candle } from "@/lib/market";
+import { fetchCandles, getInstrument, strategySignal, timeframeMs, type Candle } from "@/lib/market";
 
 const WATCHLIST = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP"] as const;
 type SignalDirection = "BUY" | "SELL" | "WAIT";
@@ -56,7 +56,6 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
     const results = await Promise.all(WATCHLIST.map(async (symbol) => {
       try { return await scan(symbol); }
       catch (error) {
-        const instrument = INSTRUMENTS.find((item) => item.symbol === symbol)!;
         return {
           symbol, label: symbol === "XAU/USD" ? "Gold" : "Major forex pair",
           direction: "WAIT" as const, confidence: 0, price: "Unavailable",
