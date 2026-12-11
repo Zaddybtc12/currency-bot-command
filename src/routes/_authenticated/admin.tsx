@@ -12,6 +12,7 @@ type Order = Pick<
 >;
 type AdminProfile = { id: string; full_name: string | null; email: string | null; phone: string | null; is_suspended?: boolean; referral_code?: string | null };
 type ReferralRow = { id: string; referrer_user_id: string; referred_user_id: string; referral_code: string; status: string; cash_reward: number | string; discount_percent: number | string };
+type ReferralWithdrawal = { id: string; user_id: string; amount: number | string; payout_method: string; payout_details: string; status: string; created_at: string };
 type AdminRole = { user_id: string; role: string };
 type AccountRequest = Pick<
   Database["public"]["Tables"]["account_requests"]["Row"],
@@ -42,6 +43,7 @@ function AdminPage() {
   const [profiles, setProfiles] = useState<AdminProfile[]>([]);
   const [adminRoles, setAdminRoles] = useState<AdminRole[]>([]);
   const [referrals, setReferrals] = useState<ReferralRow[]>([]);
+  const [referralWithdrawals, setReferralWithdrawals] = useState<ReferralWithdrawal[]>([]);
   const [cashReward, setCashReward] = useState("10");
   const [discountPercent, setDiscountPercent] = useState("10");
   const [userSearch, setUserSearch] = useState("");
@@ -49,7 +51,7 @@ function AdminPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [orderResult, requestResult] = await Promise.all([
+    const [orderResult, requestResult, withdrawalResult] = await Promise.all([
       supabase
         .from("orders")
         .select("id,user_id,user_name,user_email,product_id,product_name,product_type,amount,payment_method,note,status,created_at")
@@ -61,6 +63,7 @@ function AdminPage() {
         .select("id,user_id,full_name,whatsapp_number,broker_name,trading_server,mt5_login_id,account_balance,status,created_at")
         .order("created_at", { ascending: false })
         .limit(100),
+      (supabase as any).from("referral_withdrawals").select("id,user_id,amount,payout_method,payout_details,status,created_at").order("created_at", { ascending: false }).limit(100),
     ]);
     if (orderResult.error) {
       setError(orderResult.error.message);
@@ -74,6 +77,7 @@ function AdminPage() {
     }
     setOrders((orderResult.data ?? []) as Order[]);
     setRequests((requestResult.data ?? []) as AccountRequest[]);
+    setReferralWithdrawals((withdrawalResult.data ?? []) as ReferralWithdrawal[]);
     setLoading(false);
   }, []);
 
@@ -112,6 +116,15 @@ function AdminPage() {
       setNotice(`Payment ${status}.`);
       await load();
     }
+    setBusy(null);
+  }
+
+  async function updateReferralWithdrawal(id: string) {
+    setBusy(id); setError(""); setNotice("");
+    const paidAt = new Date().toISOString();
+    const { error: updateError } = await (supabase as any).from("referral_withdrawals").update({ status: "paid", reviewed_at: paidAt, paid_at: paidAt }).eq("id", id).eq("status", "pending");
+    if (updateError) setError(updateError.message);
+    else { setNotice("Referral withdrawal marked as paid."); await load(); }
     setBusy(null);
   }
 
@@ -181,6 +194,17 @@ function AdminPage() {
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Users, suspension and reactivation</h2></div>
         <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search name, email or phone" className="mt-4 w-full rounded-lg border border-border bg-background px-3 py-3 text-sm" />
         <div className="mt-4 space-y-3">{profiles.filter((p) => [p.full_name,p.email,p.phone].some((v) => String(v || "").toLowerCase().includes(userSearch.toLowerCase()))).map((p) => { const isAdminUser = adminRoles.some((r) => r.user_id === p.id && r.role === "admin"); return <article key={p.id} className="rounded-xl border border-border p-4"><p className="font-semibold">{p.full_name || "Name not provided"}</p><p className="text-sm text-primary">{p.email || "No email"}</p><p className="text-xs text-muted-foreground">Phone: {p.phone || "Not provided"} · Referral code: {p.referral_code || "Pending"}</p><div className="mt-2 flex items-center gap-2"><span>{p.is_suspended ? "SUSPENDED" : "ACTIVE"}</span>{!isAdminUser && <button type="button" disabled={busy === p.id} onClick={() => void toggleSuspension(p)} className="rounded-lg border border-border px-3 py-2 text-xs font-bold">{busy === p.id ? "Working…" : p.is_suspended ? "REACTIVATE" : "SUSPEND"}</button>}</div></article>; })}{profiles.length === 0 && <p className="text-sm text-muted-foreground">User records will appear after the database migration is applied.</p>}</div>
+      </section>
+      <section id="referral-withdrawals" className="scroll-mt-24 rounded-2xl glass p-5 sm:p-6">
+        <h2 className="text-xl font-bold">Referral withdrawal requests</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Review payout details. Send the payment first, then mark the request as paid so the user sees the updated status.</p>
+        <div className="mt-4 space-y-3">
+          {referralWithdrawals.map((item) => <article key={item.id} className="rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">${Number(item.amount).toFixed(2)} withdrawal</p><p className="text-xs text-muted-foreground">User: {profiles.find((p) => p.id === item.user_id)?.email || item.user_id}</p><p className="mt-1 text-xs text-muted-foreground">{item.payout_method} · {new Date(item.created_at).toLocaleString()}</p><p className="mt-2 break-all rounded-lg bg-background/50 p-3 text-xs">Payout details: {item.payout_details}</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold">{item.status.toUpperCase()}</span></div>
+            {item.status === "pending" && <button type="button" disabled={busy === item.id} onClick={() => void updateReferralWithdrawal(item.id)} className="mt-3 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{busy === item.id ? "Updating…" : "Approve & mark as paid"}</button>}
+          </article>)}
+          {referralWithdrawals.length === 0 && <p className="text-sm text-muted-foreground">No referral withdrawal requests yet.</p>}
+        </div>
       </section>
       <section id="referral-program" className="scroll-mt-24 rounded-2xl glass p-5 sm:p-6">
         <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Referral program</h2></div>
