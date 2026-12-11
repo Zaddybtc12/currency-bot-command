@@ -107,9 +107,9 @@ export const controlBot = createServerFn({ method: "POST" })
     if (data.action === "start" || data.action === "resume") {
       const plan = await planFor(context.supabase, context.userId);
       if (!plan || !PLAN_RULES[plan]!.symbols.includes(bot.symbol)) throw new Error("Your plan no longer covers this bot.");
-      const { count, error: countError } = await context.supabase.from("bots").select("id", { count: "exact", head: true }).eq("user_id", context.userId).neq("status", "deleted");
-      if (countError) throw new Error(countError.message);
-      if ((count ?? 0) > PLAN_RULES[plan]!.maxBots) throw new Error("Your current plan's bot limit is lower than your existing bot count.");
+      // A lower plan must not lock users out of bots they already own.
+      // The bot-count limit is enforced when creating additional bots; existing
+      // bots can still be started or resumed as long as the plan covers Gold.
     }
     const status = data.action === "start" || data.action === "resume" ? "running" : data.action === "pause" ? "paused" : "stopped";
     const { error: statusError } = await supabaseAdmin.from("bots").update({ status, last_error: null, last_tick_at: null }).eq("id", bot.id);
