@@ -107,7 +107,7 @@ export const getLiveChartData = createServerFn({ method: "GET" })
       takeProfit,
       confidence: active ? 78 : 0,
       reason: !fresh ? "Market feed is stale or closed; waiting for fresh data." : active ? "15m SMA(9/21) trend and 20-bar breakout agree on the last closed candle." : "No confirmed setup. Waiting for a closed-candle confirmation.",
-      marketTime: new Date(marketTime * 1000).toISOString(),
+      marketTime: new Date(marketTime).toISOString(),
       pip: instrument.pip,
       decimals: instrument.decimals,
     };
