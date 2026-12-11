@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fetchCandles, getInstrument, sma, strategySignal, timeframeMs, type Candle } from "@/lib/market";
+import { fetchCandles, getInstrument, sma, rsi, strategySignal, timeframeMs, type Candle } from "@/lib/market";
 
 const WATCHLIST = ["XAU/USD", "BTC/USD", "EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/GBP", "US100"] as const;
 type SignalDirection = "BUY" | "SELL" | "WAIT";
@@ -27,14 +27,111 @@ function atr(candles: Candle[], period = 14) {
   return ranges.reduce((sum, value) => sum + value, 0) / ranges.length;
 }
 
+function closedBars(candles: Candle[], tf: string, now: number) {
+  const interval = timeframeMs(tf);
+  return candles.filter((c) => c.t + interval <= now);
+}
+
+function goldSignal(
+  bars15: Candle[],
+  bars1h: Candle[],
+  spotPrice: number,
+  marketTime: number,
+  candlesTime: number,
+) {
+  const closes15 = bars15.map((c) => c.c);
+  const closes1h = bars1h.map((c) => c.c);
+  const fast15 = sma(closes15, 20), slow15 = sma(closes15, 50);
+  const fast1h = sma(closes1h, 20), slow1h = sma(closes1h, 50);
+  const momentum = rsi(closes15, 14);
+  const range = atr(bars15);
+  const last = bars15.at(-1);
+  const now = Date.now();
+  const fresh = now - marketTime <= 120_000 && now - candlesTime <= timeframeMs("15m") * 3;
+  let direction: SignalDirection = "WAIT";
+  let score = 0;
+  let reason = "No confirmed Gold retest. Waiting for a closed 15-minute candle.";
+
+  if (!fresh) {
+    reason = "Gold spot quote or technical candles are stale; no new entry.";
+  } else if (bars15.length < 60 || bars1h.length < 50 || !last || !range || !momentum ||
+    fast15 == null || slow15 == null || fast1h == null || slow1h == null) {
+    reason = "Not enough confirmed 15-minute and 1-hour data to validate a Gold setup.";
+  } else {
+    const bullishTrend = fast15 > slow15 && fast1h > slow1h;
+    const bearishTrend = fast15 < slow15 && fast1h < slow1h;
+    const volatilityPct = range / last.c;
+    let retest: "buy" | "sell" | null = null;
+    const end = bars15.length - 1;
+    const firstBreakout = Math.max(20, end - 6);
+    for (let i = firstBreakout; i < end; i++) {
+      const previous = bars15.slice(i - 20, i);
+      const resistance = Math.max(...previous.map((bar) => bar.h));
+      const support = Math.min(...previous.map((bar) => bar.l));
+      const breakoutBar = bars15[i]!;
+      const latest = bars15[end]!;
+      if (breakoutBar.c > resistance + range * 0.05 &&
+        latest.l <= resistance + range * 0.25 &&
+        latest.c > resistance && latest.c > latest.o) retest = "buy";
+      if (breakoutBar.c < support - range * 0.05 &&
+        latest.h >= support - range * 0.25 &&
+        latest.c < support && latest.c < latest.o) retest = "sell";
+    }
+    if (volatilityPct < 0.0004 || volatilityPct > 0.012) {
+      reason = "Gold volatility is outside the strategy's safe filter. Waiting.";
+    } else if (bullishTrend && retest === "buy" && momentum >= 52 && momentum <= 68) {
+      direction = "BUY";
+      score = 82;
+      reason = "Confirmed bullish 1H/15m trend, 20-bar breakout retest, bullish close and RSI momentum. Setup score 82/100; this is not a win-rate estimate.";
+    } else if (bearishTrend && retest === "sell" && momentum >= 32 && momentum <= 48) {
+      direction = "SELL";
+      score = 82;
+      reason = "Confirmed bearish 1H/15m trend, 20-bar breakdown retest, bearish close and RSI momentum. Setup score 82/100; this is not a win-rate estimate.";
+    } else if (retest && !(bullishTrend || bearishTrend)) {
+      reason = "A breakout retest appeared, but the 1H and 15m trends are not aligned. No entry.";
+    } else {
+      reason = "No valid Gold entry: waiting for aligned 1H/15m trend, breakout retest and RSI confirmation.";
+    }
+  }
+
+  const riskDistance = range == null ? null : Math.max(range * 1.5, 3);
+  const stopLoss = direction === "BUY" && riskDistance != null ? spotPrice - riskDistance :
+    direction === "SELL" && riskDistance != null ? spotPrice + riskDistance : null;
+  const takeProfit = direction === "BUY" && riskDistance != null ? spotPrice + riskDistance * 2 :
+    direction === "SELL" && riskDistance != null ? spotPrice - riskDistance * 2 : null;
+  return {
+    symbol: "XAU/USD" as const,
+    label: "Gold · spot quote with 1H/15m confirmation",
+    direction,
+    confidence: score,
+    price: spotPrice.toFixed(2),
+    entry: direction === "WAIT" ? null : spotPrice.toFixed(2),
+    stopLoss: stopLoss == null ? null : stopLoss.toFixed(2),
+    takeProfit: takeProfit == null ? null : takeProfit.toFixed(2),
+    reason,
+    updatedAt: new Date(marketTime).toISOString(),
+  };
+}
+
 async function scan(symbol: typeof WATCHLIST[number]) {
   const instrument = getInstrument(symbol)!;
   // Yahoo Finance does not provide the XAUUSD=X ticker reliably (HTTP 404). Use its supported Gold futures candles for technical confirmation, while keeping the displayed quote and trade levels on the live XAU/USD spot feed.
   const candleSymbol = symbol === "XAU/USD" ? "GC=F" : instrument.yahoo;
+  if (symbol === "XAU/USD") {
+    const [fifteenMinute, hourly, liveQuote] = await Promise.all([
+      fetchCandles(candleSymbol, "15m"),
+      fetchCandles(candleSymbol, "1h"),
+      fetchGoldSpotQuote(),
+    ]);
+    const now = Date.now();
+    const bars15 = closedBars(fifteenMinute.candles, "15m", now);
+    const bars1h = closedBars(hourly.candles, "1h", now);
+    return goldSignal(bars15, bars1h, liveQuote.price, liveQuote.marketTime, fifteenMinute.marketTime);
+  }
   const { candles, price: candlePrice, marketTime: candleTime } = await fetchCandles(candleSymbol, "15m");
-  const liveQuote = symbol === "XAU/USD" ? await fetchGoldSpotQuote() : null;
-  const price = liveQuote?.price ?? candlePrice;
-  const marketTime = liveQuote?.marketTime ?? candleTime;
+  const liveQuote = null;
+  const price = candlePrice;
+  const marketTime = candleTime;
   const interval = timeframeMs("15m");
   const now = Date.now();
   const candlesFresh = Number.isFinite(candleTime) && now - candleTime <= interval * 3;
@@ -85,7 +182,7 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
       catch (error) {
         return {
           symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
-          direction: "WAIT" as const, confidence: 0, price: "Unavailable",
+          direction: "WAIT" as const, confidence: 0, price: "Unavailable", entry: null,
           stopLoss: null, takeProfit: null,
           reason: error instanceof Error ? error.message : "Market data unavailable.",
           updatedAt: null,
