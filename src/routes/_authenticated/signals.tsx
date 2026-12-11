@@ -43,7 +43,7 @@ function SignalsPage() {
       {isAdmin && <AdminPriceEditor items={SIGNALS} prices={prices} title="Admin — Edit signal prices" />}
       <div className="grid gap-5 md:grid-cols-3">
         {SIGNALS.map((s) => (
-          <ProductCard key={s.id} {...s} price={prices[s.id] ?? s.price} status={orderStatusFor(orders, s.id)}
+          <ProductCard key={s.id} {...s} price={prices[s.id] ?? s.price} status={orderStatusFor(orders, s.id)} durationMonths={s.durationMonths} subscription={subscriptionFor(orders, s.id)}
             onBuy={() => navigate({ to: "/payment", search: { productId: s.id } })} />
         ))}
       </div>
