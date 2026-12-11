@@ -31,7 +31,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar p-4 lg:flex">
         <Link to="/" className="mb-8 flex items-center gap-2.5 px-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-primary font-bold text-primary-foreground">F</span>
-          <span className="text-lg font-bold text-gradient">Forex AI</span>
+          <span className="text-sm font-bold text-gradient sm:text-base">Financial Elevation Academy</span>
         </Link>
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
           {NAV.map((n) => (
@@ -63,7 +63,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/80 px-4 py-3 backdrop-blur lg:hidden">
           <Link to="/" className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-primary text-sm font-bold text-primary-foreground">F</span>
-            <span className="font-bold text-gradient">Forex AI</span>
+            <span className="font-bold text-gradient">Financial Elevation Academy</span>
           </Link>
           <div className="flex items-center gap-2">
             <NotificationBell />
