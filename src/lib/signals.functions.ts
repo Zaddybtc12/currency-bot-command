@@ -72,3 +72,43 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
     }));
     return { signals: results, scannedAt: new Date().toISOString() };
   });
+
+export const getLiveChartData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { symbol: string }) => d)
+  .handler(async ({ data }) => {
+    if (!data || typeof data.symbol !== "string" || !WATCHLIST.includes(data.symbol as typeof WATCHLIST[number])) {
+      throw new Error("Select a supported chart market.");
+    }
+    const symbol = data.symbol as typeof WATCHLIST[number];
+    const instrument = getInstrument(symbol)!;
+    const { candles, price, marketTime } = await fetchCandles(instrument.yahoo, "15m");
+    const interval = timeframeMs("15m");
+    const now = Date.now();
+    const fresh = Number.isFinite(marketTime) && now - marketTime <= interval * 3;
+    const closed = candles.filter((c) => c.t + interval <= now);
+    const closes = closed.map((c) => c.c);
+    const fastAverage = sma(closes, 9);
+    const slowAverage = sma(closes, 21);
+    const trend = fastAverage == null || slowAverage == null ? null : fastAverage > slowAverage ? "buy" : fastAverage < slowAverage ? "sell" : null;
+    const breakout = strategySignal("breakout", closed);
+    const active = fresh && trend != null && trend === breakout;
+    const direction = active ? (trend === "buy" ? "BUY" : "SELL") : "WAIT";
+    const entry = active ? price : null;
+    const stopLoss = active ? price + (direction === "BUY" ? -1 : 1) * 100 * instrument.pip : null;
+    const takeProfit = active ? price + (direction === "BUY" ? 1 : -1) * 300 * instrument.pip : null;
+    return {
+      symbol,
+      candles: candles.slice(-80),
+      price,
+      direction,
+      entry,
+      stopLoss,
+      takeProfit,
+      confidence: active ? 78 : 0,
+      reason: !fresh ? "Market feed is stale or closed; waiting for fresh data." : active ? "15m SMA(9/21) trend and 20-bar breakout agree on the last closed candle." : "No confirmed setup. Waiting for a closed-candle confirmation.",
+      marketTime: new Date(marketTime * 1000).toISOString(),
+      pip: instrument.pip,
+      decimals: instrument.decimals,
+    };
+  });
