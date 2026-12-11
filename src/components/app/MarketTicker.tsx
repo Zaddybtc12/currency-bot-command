@@ -1,80 +1,64 @@
-import { useEffect, useState } from "react";
-import { Activity, TrendingDown, TrendingUp } from "lucide-react";
-import { getQuotes } from "@/lib/engine.functions";
+import { useEffect, useRef } from "react";
 
-const MARKETS = [
-  { symbol: "EUR/USD", mark: "🇪🇺 🇺🇸", digits: 5 },
-  { symbol: "GBP/USD", mark: "🇬🇧 🇺🇸", digits: 5 },
-  { symbol: "USD/JPY", mark: "🇺🇸 🇯🇵", digits: 3 },
-  { symbol: "AUD/USD", mark: "🇦🇺 🇺🇸", digits: 5 },
-  { symbol: "USD/CAD", mark: "🇺🇸 🇨🇦", digits: 5 },
-  { symbol: "USD/CHF", mark: "🇺🇸 🇨🇭", digits: 5 },
-  { symbol: "NZD/USD", mark: "🇳🇿 🇺🇸", digits: 5 },
-  { symbol: "EUR/GBP", mark: "🇪🇺 🇬🇧", digits: 5 },
-  { symbol: "XAU/USD", mark: "🥇", digits: 2 },
-  { symbol: "XAG/USD", mark: "🥈", digits: 3 },
-  { symbol: "BTC/USD", mark: "₿", digits: 2 },
-  { symbol: "US30", mark: "📈", digits: 1 },
-] as const;
-
-type Quote = { price: number; changePct: number; marketTime: number } | null;
+const TRADINGVIEW_SYMBOLS = [
+  "FX:EURUSD",
+  "FX:GBPUSD",
+  "FX:USDJPY",
+  "FX:AUDUSD",
+  "FX:USDCAD",
+  "FX:USDCHF",
+  "FX:NZDUSD",
+  "FX:EURGBP",
+  "OANDA:XAUUSD",
+  "OANDA:XAGUSD",
+  "BITSTAMP:BTCUSD",
+  "TVC:DJI",
+].join(",");
 
 export function MarketTicker() {
-  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let active = true;
-    let busy = false;
-    const load = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const result = await getQuotes({ data: { symbols: MARKETS.map((m) => m.symbol) } });
-        if (active) {
-          setQuotes(result as Record<string, Quote>);
-          setUpdatedAt(Date.now());
-          setLoading(false);
-        }
-      } catch {
-        if (active) setLoading(false);
-      } finally {
-        busy = false;
-      }
+    const container = containerRef.current;
+    if (!container) return;
+
+    const ticker = document.createElement("tv-ticker-tape");
+    ticker.setAttribute("symbols", TRADINGVIEW_SYMBOLS);
+    ticker.setAttribute("direction", "horizontal");
+    ticker.setAttribute("item-size", "compact");
+    ticker.style.display = "block";
+    ticker.style.width = "100%";
+    ticker.style.minHeight = "40px";
+    ticker.textContent = "Loading TradingView market prices…";
+    container.replaceChildren(ticker);
+
+    const scriptId = "tradingview-ticker-tape-module";
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.type = "module";
+      script.src = "https://www.tradingview-widget.com/w/en/tv-ticker-tape.js";
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      container.replaceChildren();
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 15_000);
-    return () => { active = false; window.clearInterval(timer); };
   }, []);
 
   return (
-    <section aria-label="Live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/60">
-      <div className="flex items-center gap-2 border-b border-border/50 px-3 py-1">
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-primary"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Live prices</span>
-        <span className="text-[9px] text-muted-foreground">{loading ? "Connecting…" : updatedAt ? "Market feed · updates every 15 sec" : "Waiting for quotes"}</span>
+    <section aria-label="TradingView live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/60">
+      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-primary">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+          TradingView markets
+        </span>
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="text-[9px] text-muted-foreground hover:text-primary">
+          Powered by TradingView
+        </a>
       </div>
-      <div className="overflow-hidden py-1.5">
-        <div className="flex w-max animate-[marquee_48s_linear_infinite] hover:[animation-play-state:paused] motion-reduce:animate-none">
-          {[0, 1].map((copy) => (
-            <div key={copy} aria-hidden={copy === 1} className="flex shrink-0 items-center">
-              {MARKETS.map((market) => {
-                const quote = quotes[market.symbol];
-                const positive = (quote?.changePct ?? 0) >= 0;
-                return (
-                  <div key={market.symbol} className="flex min-w-[112px] items-center gap-2 border-r border-border/60 px-3">
-                    <span className="text-[10px] font-bold">{market.symbol}</span>
-                    <span className="font-mono text-[10px] font-semibold tabular-nums">{quote ? quote.price.toFixed(market.digits) : "—"}</span>
-                    <span className={`text-[9px] font-semibold tabular-nums ${quote ? (positive ? "text-emerald-500" : "text-red-500") : "text-muted-foreground"}`}>
-                      {quote ? `${positive ? "+" : ""}${quote.changePct.toFixed(2)}%` : "—"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
+      <div ref={containerRef} className="min-h-10 w-full overflow-hidden" />
+      <p className="px-3 pb-1 text-[9px] text-muted-foreground">Market data is provided by TradingView. Real-time availability and any exchange delays depend on the selected data provider.</p>
     </section>
   );
 }
