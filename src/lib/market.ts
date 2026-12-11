@@ -2,6 +2,7 @@
 export interface Instrument { symbol: string; yahoo: string; pip: number; pipValuePerLot: number; decimals: number }
 
 export const INSTRUMENTS: Instrument[] = [
+  { symbol: "BTC/USD", yahoo: "BTC-USD", pip: 1, pipValuePerLot: 1, decimals: 2 },
   { symbol: "EUR/USD", yahoo: "EURUSD=X", pip: 0.0001, pipValuePerLot: 10, decimals: 5 },
   { symbol: "GBP/USD", yahoo: "GBPUSD=X", pip: 0.0001, pipValuePerLot: 10, decimals: 5 },
   { symbol: "AUD/USD", yahoo: "AUDUSD=X", pip: 0.0001, pipValuePerLot: 10, decimals: 5 },
