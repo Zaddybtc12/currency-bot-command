@@ -25,6 +25,7 @@ export function MarketTicker() {
 
     let active = true;
     let fallbackTimer: number | undefined;
+    let observer: MutationObserver | undefined;
 
     const widgetContainer = document.createElement("div");
     widgetContainer.className = "tradingview-widget-container";
@@ -48,6 +49,8 @@ export function MarketTicker() {
 
     const showFailure = () => {
       if (!active) return;
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+      observer?.disconnect();
       container.innerHTML = "";
       const message = document.createElement("div");
       message.className = "px-3 py-3 text-center text-xs text-muted-foreground";
@@ -73,13 +76,21 @@ export function MarketTicker() {
       displayMode: "adaptive",
       locale: "en",
     });
+    observer = new MutationObserver(() => {
+      // TradingView may inject its iframe beside the inner widget div, not
+      // inside it. Watch the entire embed container to avoid a false failure.
+      if (widgetContainer.querySelector("iframe")) {
+        if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+        observer?.disconnect();
+        loading.remove();
+      }
+    });
+    observer.observe(widgetContainer, { childList: true, subtree: true });
     script.onerror = showFailure;
     script.onload = () => {
       if (!active) return;
-      // The embed can take longer on mobile or slower connections. Do not
-      // declare it unavailable while TradingView is still creating its iframe.
       fallbackTimer = window.setTimeout(() => {
-        if (active && !widget.querySelector("iframe")) showFailure();
+        if (active && !widgetContainer.querySelector("iframe")) showFailure();
       }, 30000);
     };
     widgetContainer.appendChild(script);
@@ -87,6 +98,7 @@ export function MarketTicker() {
     return () => {
       active = false;
       if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+      observer?.disconnect();
       container.replaceChildren();
     };
   }, [retryKey]);
