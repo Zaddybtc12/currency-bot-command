@@ -55,7 +55,9 @@ export function rsi(values: number[], period = 14, end = values.length): number 
     const d = values[i]! - values[i - 1]!;
     if (d > 0) gain += d; else loss -= d;
   }
+  if (gain === 0 && loss === 0) return 50;
   if (loss === 0) return 100;
+  if (gain === 0) return 0;
   const rs = gain / period / (loss / period);
   return 100 - 100 / (1 + rs);
 }
