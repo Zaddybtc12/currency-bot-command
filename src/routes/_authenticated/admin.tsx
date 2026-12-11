@@ -43,7 +43,7 @@ function AdminPage() {
     const [orderResult, requestResult] = await Promise.all([
       supabase
         .from("orders")
-        .select("id,user_id,user_name,user_email,product_id,product_name,product_type,amount,payment_method,note,status,created_at,activated_at,expires_at")
+        .select("id,user_id,user_name,user_email,product_id,product_name,product_type,amount,payment_method,note,status,created_at")
         .order("created_at", { ascending: false })
         .limit(100),
       // Never fetch or render the stored MT5 investor password in the admin list.
@@ -166,7 +166,7 @@ function AdminPage() {
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${order.status === "approved" ? "bg-emerald-500/10 text-emerald-400" : order.status === "rejected" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>{order.status.toUpperCase()}</span>
                 </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-background/50 p-3"><p className="text-[11px] font-semibold uppercase text-muted-foreground">Transaction reference / payment note</p><p className="mt-2 break-all font-mono text-xs">{order.note || "No transaction reference supplied."}</p></div><div className="rounded-lg bg-background/50 p-3"><p className="text-[11px] font-semibold uppercase text-muted-foreground">Subscription dates</p><p className="mt-2 text-xs">Activated: {order.activated_at ? new Date(order.activated_at).toLocaleString() : "Not recorded"}</p><p className="mt-1 text-xs">Expires: {order.expires_at ? new Date(order.expires_at).toLocaleString() : "Not recorded"}</p></div></div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-lg bg-background/50 p-3"><p className="text-[11px] font-semibold uppercase text-muted-foreground">Transaction reference / payment note</p><p className="mt-2 break-all font-mono text-xs">{order.note || "No transaction reference supplied."}</p></div><div className="rounded-lg bg-background/50 p-3"><p className="text-[11px] font-semibold uppercase text-muted-foreground">Order details</p><p className="mt-2 text-xs">Product: {order.product_name}</p><p className="mt-1 text-xs">Payment method: {order.payment_method.toUpperCase()}</p><p className="mt-1 break-all text-xs">Order ID: {order.id}</p></div></div>
                 {order.status === "pending" && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" disabled={busy === order.id} onClick={() => void updateOrder(order.id, "approved")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="h-5 w-5" />{busy === order.id ? "Processing…" : "APPROVE PAYMENT"}</button>
