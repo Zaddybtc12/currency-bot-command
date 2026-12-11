@@ -23,57 +23,77 @@ export function MarketTicker() {
     if (!container) return;
 
     let active = true;
-    container.innerHTML = '<div class="px-3 py-3 text-xs text-muted-foreground">Loading TradingView market prices…</div>';
+    let fallbackTimer: number | undefined;
 
     const widgetContainer = document.createElement("div");
     widgetContainer.className = "tradingview-widget-container";
     widgetContainer.style.width = "100%";
-    widgetContainer.style.minHeight = "42px";
+    widgetContainer.style.minHeight = "48px";
 
     const widget = document.createElement("div");
     widget.className = "tradingview-widget-container__widget";
     widget.style.width = "100%";
+    widget.style.minHeight = "48px";
     widgetContainer.appendChild(widget);
+
+    const loading = document.createElement("div");
+    loading.className = "px-3 py-3 text-center text-xs text-muted-foreground";
+    loading.textContent = "Connecting to TradingView…";
+    widgetContainer.appendChild(loading);
+
+    // Mount the container first. TradingView's embed script must be added
+    // after its target widget container is connected to the document.
+    container.replaceChildren(widgetContainer);
+
+    const showFailure = () => {
+      if (!active) return;
+      container.innerHTML = "";
+      const message = document.createElement("div");
+      message.className = "px-3 py-3 text-center text-xs text-muted-foreground";
+      message.textContent = "Market prices are temporarily unavailable. Please reload to try again.";
+      container.appendChild(message);
+    };
 
     const script = document.createElement("script");
     script.type = "text/javascript";
     script.async = true;
     script.src = "https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";
-    script.text = JSON.stringify({
+    script.textContent = JSON.stringify({
       symbols: TRADINGVIEW_SYMBOLS,
       showSymbolLogo: false,
       colorTheme: document.documentElement.classList.contains("dark") ? "dark" : "light",
       isTransparent: true,
-      displayMode: "compact",
+      displayMode: "adaptive",
       locale: "en",
     });
-    script.onerror = () => {
-      if (active) {
-        container.innerHTML = '<div class="px-3 py-3 text-xs text-muted-foreground">TradingView prices could not load. Please check your connection and reload.</div>';
-      }
+    script.onerror = showFailure;
+    script.onload = () => {
+      if (!active) return;
+      fallbackTimer = window.setTimeout(() => {
+        if (active && !widget.querySelector("iframe")) showFailure();
+      }, 12000);
     };
     widgetContainer.appendChild(script);
-    container.replaceChildren(widgetContainer);
 
     return () => {
       active = false;
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
       container.replaceChildren();
     };
   }, []);
 
   return (
-    <section aria-label="TradingView live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/60">
-      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1">
+    <section aria-label="TradingView live market prices" className="mb-3 overflow-hidden border-y border-border/70 bg-card/70">
+      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1.5">
         <span className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-primary">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-          TradingView markets
+          Market watch
         </span>
-        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="text-[9px] text-muted-foreground hover:text-primary">
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="text-[9px] font-medium text-muted-foreground transition-colors hover:text-primary">
           Powered by TradingView
         </a>
       </div>
-      <div ref={containerRef} className="min-h-10 w-full overflow-hidden" />
-      <p className="px-3 pb-1 text-[9px] text-muted-foreground">Market data is provided by TradingView. Real-time availability and any exchange delays depend on the selected data provider.</p>
+      <div ref={containerRef} className="min-h-12 w-full overflow-hidden" />
     </section>
   );
 }
