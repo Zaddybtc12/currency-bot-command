@@ -34,7 +34,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
 }) {
   const countdown = useCountdown(subscription?.expires_at);
   if (status === "pending" || status === "approved") {
-    const approved = status === "approved" && !!countdown;
+    const approved = status === "approved" && (!subscription?.expires_at || !!countdown);
     return (
       <section className="flex min-h-64 flex-col items-center justify-center rounded-3xl glass border border-border p-6 text-center">
         <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full ${approved ? "bg-success/15 text-success" : "bg-amber/15 text-amber"}`}>
@@ -44,11 +44,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
         <p className="mt-2 text-sm font-semibold">{approved ? "Subscription active" : "Payment pending approval"}</p>
         {approved ? (
           <>
-            <p className="mt-2 text-sm text-muted-foreground">Access expires on {new Date(subscription!.expires_at!).toLocaleDateString()}.</p>
-            <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-              <p className="text-xs text-muted-foreground">Time remaining</p>
-              <p className="mt-1 text-lg font-black tabular-nums">{countdown.days}d {countdown.hours}h {countdown.minutes}m {countdown.seconds}s</p>
-            </div>
+            {subscription?.expires_at ? <><p className="mt-2 text-sm text-muted-foreground">Access expires on {new Date(subscription.expires_at).toLocaleDateString()}.</p><div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3"><p className="text-xs text-muted-foreground">Time remaining</p><p className="mt-1 text-lg font-black tabular-nums">{countdown?.days ?? 0}d {countdown?.hours ?? 0}h {countdown?.minutes ?? 0}m {countdown?.seconds ?? 0}s</p></div></> : <p className="mt-2 text-sm font-semibold text-primary">Lifetime access</p>}
             {subscription?.activated_at && <p className="mt-3 text-xs text-muted-foreground">Activated: {new Date(subscription.activated_at).toLocaleDateString()}</p>}
           </>
         ) : (
@@ -80,7 +76,7 @@ export function ProductCard({ name, price, tagline, features, accent, popular, s
 export function subscriptionFor(orders: OrderForStatus[] | undefined, productId: string) {
   const now = Date.now();
   return (orders ?? [])
-    .filter((order) => order.product_id === productId && order.status === "approved" && !!order.expires_at && new Date(order.expires_at).getTime() > now)
+    .filter((order) => order.product_id === productId && order.status === "approved" && (!order.expires_at || new Date(order.expires_at).getTime() > now))
     .sort((a, b) => new Date(b.activated_at ?? b.created_at ?? 0).getTime() - new Date(a.activated_at ?? a.created_at ?? 0).getTime())[0] ?? null;
 }
 
