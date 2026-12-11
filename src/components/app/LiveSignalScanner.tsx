@@ -6,8 +6,8 @@ export function LiveSignalScanner() {
   const { data, isLoading, isFetching, error, dataUpdatedAt, refetch } = useQuery({
     queryKey: ["live-rule-based-signals"],
     queryFn: () => scanLiveSignals(),
-    refetchInterval: 60_000,
-    staleTime: 45_000,
+    refetchInterval: 30_000,
+    staleTime: 20_000,
     retry: 1,
   });
 
@@ -16,7 +16,7 @@ export function LiveSignalScanner() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Live market signals</h2></div>
-          <p className="mt-1 text-sm text-muted-foreground">15-minute technical scan · refreshes every 60 seconds · rule-based, not AI-generated</p>
+          <p className="mt-1 text-sm text-muted-foreground">15-minute technical scan · refreshes every 30 seconds · rule-based, not AI-generated</p>
         </div>
         <button type="button" onClick={() => void refetch()} disabled={isFetching} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />Refresh</button>
       </div>
@@ -45,7 +45,7 @@ export function LiveSignalScanner() {
           })}
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Active setups use a fixed 100-pip stop loss and 300-pip take profit. Pip size is instrument-specific: US100 uses 1 index point per pip; Gold uses $0.10 per pip; FX pairs use their standard pip. Gold uses GC=F futures and US100 uses the Nasdaq 100 index (^NDX) as market proxies; prices can differ from broker symbols. Verify quotes and contract specifications with your broker before trading.</p>
+      <p className="mt-4 text-[11px] text-muted-foreground">Signals are produced only when closed-candle SMA crossover and breakout rules agree. Otherwise the scanner shows WAIT. Active setups use a fixed 100-pip stop loss and 300-pip take profit. Pip size is instrument-specific: US100 uses 1 index point per pip; Gold uses $0.10 per pip; FX pairs use their standard pip. Gold uses a refreshed XAU/USD spot quote and XAU/USD spot candles (not GC=F futures); its quote source refreshes about every 30 seconds and may differ slightly from TradingView OANDA or your broker. US100 uses the Nasdaq 100 index (^NDX) as a proxy. Verify quotes and contract specifications with your broker before trading.</p>
       {dataUpdatedAt > 0 && <p className="mt-1 text-[10px] text-muted-foreground">Scanner refreshed {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}
     </section>
   );
