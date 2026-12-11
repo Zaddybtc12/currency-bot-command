@@ -98,7 +98,7 @@ export async function tickBot(db: Admin, bot: Bot): Promise<void> {
         const { data: currentlyOpen, error: openReadError } = await db.from("trades").select("lot_size, entry_price, stop_loss")
           .eq("bot_id", bot.id).eq("status", "open");
         if (openReadError) throw openReadError;
-        const maxPositions = 8;
+        const maxPositions = Math.max(5, Math.min(8, Number(bot.max_open_trades) || 8));
         const freeSlots = maxPositions - (currentlyOpen ?? []).length;
         if (!sameBar && freeSlots >= 5) {
           const slPips = Number(bot.stop_loss_pips);
