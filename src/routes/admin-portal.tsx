@@ -110,6 +110,8 @@ function AdminPortal() {
 
   const pendingPayments = orders.filter((x) => x.status === "pending").length;
   const pendingRequests = requests.filter((x) => x.status === "pending").length;
+  const approvedRevenue = orders.filter((x) => x.status === "approved").reduce((sum, x) => sum + Number(x.amount || 0), 0);
+  const pendingRevenue = orders.filter((x) => x.status === "pending").reduce((sum, x) => sum + Number(x.amount || 0), 0);
 
   return (
     <main className="min-h-screen bg-[#07111f] text-slate-100">
@@ -144,11 +146,11 @@ function AdminPortal() {
             </div>
             {error && <div role="alert" className="mb-5 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
             {notice && <div role="status" className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-300">{notice}</div>}
-            <div className="mb-8 grid gap-4 sm:grid-cols-3">
-              {[{ label: "Registered users", value: users.length }, { label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Bots created", value: bots.length }, { label: "Trades recorded", value: trades.length }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
+            <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[{ label: "Registered users", value: users.length }, { label: "Total orders", value: orders.length }, { label: "Payments pending", value: pendingPayments }, { label: "Approved revenue", value: "$" + approvedRevenue.toFixed(2) }, { label: "Pending payment value", value: "$" + pendingRevenue.toFixed(2) }, { label: "Bots created", value: bots.length }, { label: "Trades recorded", value: trades.length }, { label: "Account requests pending", value: pendingRequests }].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5"><p className="text-sm text-slate-400">{item.label}</p><p className="mt-2 text-3xl font-bold">{item.value}</p></div>)}
             </div>
             <section className="mb-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-7">
-              <div className="mb-5 flex items-center gap-2"><Users className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Registered users</h3><span className="ml-auto text-sm text-slate-400">{users.length} shown</span></div>
+              <div className="mb-5 flex flex-wrap items-center gap-2"><Users className="h-5 w-5 text-cyan-300" /><h3 className="text-xl font-bold">Registered users</h3><span className="ml-auto text-sm text-slate-400">{users.length} shown</span><button onClick={() => { const rows = users.map((u) => [u.full_name,u.email,u.phone,u.country,u.created_at,u.id]); const csv = ["Name,Email,Phone,Country,Joined,User ID", ...rows.map((r) => r.map((v) => String(v || "").replace(/"/g, `""`)).map((v) => `"${v}"`).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "academy-users.csv"; a.click(); URL.revokeObjectURL(a.href); }} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Export users CSV</button></div>
               {users.length === 0 ? <p className="text-sm text-slate-500">No user profiles found.</p> : <div className="space-y-3">{users.map((u) => {
                 const admin = roles.some((role) => role.user_id === u.id && role.role === "admin");
                 return <article key={u.id} className="rounded-xl border border-white/10 bg-[#0b192b] p-4">
