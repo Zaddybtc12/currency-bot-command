@@ -263,6 +263,8 @@ export type Database = {
           user_name?: string
         }
         Update: {
+          activated_at?: string | null
+          expires_at?: string | null
           amount?: number
           created_at?: string
           id?: string
