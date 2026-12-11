@@ -85,11 +85,22 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
           continue;
         }
         const events = parseForexFactoryMonth(html, year, month.getMonth());
-        const rows = events.map((event) => ({
-          external_key: event.title + "|" + event.date, title: event.title, currency: event.country,
-          impact: "high", event_time: event.date, forecast: event.forecast,
-          previous: event.previous, actual: event.actual ?? "",
-        }));
+        // Forex Factory can repeat the same event row in its HTML (for example, grouped
+        // currency/date rows). Postgres rejects one upsert batch when the same conflict
+        // key appears more than once, so collapse duplicates before sending the batch.
+        const uniqueRows = new Map<string, {
+          external_key: string; title: string; currency: string; impact: string;
+          event_time: string; forecast: string; previous: string; actual: string;
+        }>();
+        for (const event of events) {
+          const externalKey = event.title + "|" + event.date;
+          uniqueRows.set(externalKey, {
+            external_key: externalKey, title: event.title, currency: event.country,
+            impact: "high", event_time: event.date, forecast: event.forecast,
+            previous: event.previous, actual: event.actual ?? "",
+          });
+        }
+        const rows = [...uniqueRows.values()];
         if (rows.length) {
           const { error: upsertError } = await supabaseAdmin.from("news_events").upsert(rows, { onConflict: "external_key" });
           if (upsertError) { errors.push(year + "-" + monthNumber + ": could not save events: " + upsertError.message); continue; }
