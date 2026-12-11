@@ -44,7 +44,7 @@ async function scan(symbol: typeof WATCHLIST[number]) {
   const takeProfit = direction === "BUY" ? price + tpDistance : direction === "SELL" ? price - tpDistance : null;
   return {
     symbol,
-    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
+    label: symbol === "XAU/USD" ? "Gold · GC=F futures proxy" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
     direction,
     confidence,
     price: price.toFixed(decimals),
@@ -62,7 +62,7 @@ export const scanLiveSignals = createServerFn({ method: "GET" })
       try { return await scan(symbol); }
       catch (error) {
         return {
-          symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
+          symbol, label: symbol === "XAU/USD" ? "Gold" : symbol === "BTC/USD" ? "Bitcoin · BTC-USD" : symbol === "US100" ? "US100 · Nasdaq 100 index proxy" : "Major forex pair",
           direction: "WAIT" as const, confidence: 0, price: "Unavailable",
           stopLoss: null, takeProfit: null,
           reason: error instanceof Error ? error.message : "Market data unavailable.",
