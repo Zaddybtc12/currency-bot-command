@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart, Moon, Sun } from "lucide-react";
+import { Bot, Brain, GraduationCap, House, LogOut, Newspaper, Send, Shield, User, Zap, LineChart, Moon, Sun, Menu, X } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
@@ -25,6 +26,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const onLogout = async () => { await logout(); navigate({ to: "/login", search: { returnTo: undefined } }); };
   const active = (p: string) => pathname === p;
 
@@ -67,10 +69,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <div className="lg:pl-64">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/80 px-4 py-3 backdrop-blur lg:hidden">
-          <Link to="/" className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2"><button onClick={() => setMobileMenuOpen((v) => !v)} aria-label="Toggle navigation menu" aria-expanded={mobileMenuOpen} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg glass text-foreground">{mobileMenuOpen ? <X style={{width:20,height:20}} /> : <Menu style={{width:20,height:20}} />}</button><Link to="/" className="flex min-w-0 items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-primary text-sm font-bold text-primary-foreground">F</span>
             <span className="font-bold text-gradient">Financial Elevation Academy</span>
-          </Link>
+          </Link></div>
           <div className="flex items-center gap-2">
             <button onClick={toggleTheme} aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} className="flex h-9 w-9 items-center justify-center rounded-lg glass text-muted-foreground" title={theme === "light" ? "Dark theme" : "Light theme"}>
               {theme === "light" ? <Moon style={{ width: 18, height: 18 }} /> : <Sun style={{ width: 18, height: 18 }} />}
@@ -79,23 +81,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <button onClick={onLogout} aria-label="Logout" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-muted-foreground"><LogOut style={{ width: 18, height: 18 }} /></button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-10">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:pb-10 lg:pt-10">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 backdrop-blur lg:hidden">
-        <div className="flex gap-1 overflow-x-auto px-2 py-2">
-          {NAV.map((n) => (
-            <Link key={n.path} to={n.path} className={`flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 transition-colors ${active(n.path) ? "text-primary" : "text-muted-foreground"}`}>
-              <n.icon style={{ width: 20, height: 20 }} /><span className="text-[10px] font-medium">{n.label}</span>
-            </Link>
-          ))}
-          {isAdmin && ADMIN.map((n) => (
-            <Link key={n.path} to={n.path} className={`flex shrink-0 flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 transition-colors ${active(n.path) ? (n.path === "/admin" ? "text-accent" : "text-primary") : "text-muted-foreground"}`}>
-              <n.icon style={{ width: 20, height: 20 }} /><span className="text-[10px] font-medium">{n.mobile}</span>
-            </Link>
-          ))}
-        </div>
-      </nav>
+      {mobileMenuOpen && <><button aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" /><nav className="fixed left-0 top-[61px] z-50 max-h-[calc(100vh-61px)] w-72 overflow-y-auto border-r border-border bg-background/95 p-3 shadow-2xl backdrop-blur lg:hidden">{[...NAV, ...(isAdmin ? ADMIN : [])].map((n) => <Link key={n.path} to={n.path} onClick={() => setMobileMenuOpen(false)} className={"flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors " + (active(n.path) ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground")}><n.icon style={{width:19,height:19}} />{n.label}</Link>)}</nav></>}
     </div>
   );
 }
