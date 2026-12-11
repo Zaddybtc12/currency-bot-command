@@ -7,7 +7,7 @@ export interface Product {
   name: string;
   tagline: string;
   price: number;
-  durationMonths: number;
+  durationMonths?: number;
   accent: Accent;
   popular?: boolean;
   features: string[];
