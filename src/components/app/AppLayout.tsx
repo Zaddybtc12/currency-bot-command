@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { NotificationBell } from "./NotificationBell";
+import { MarketTicker, SeasonalGreeting } from "./MarketTicker";
 
 const NAV = [
   { label: "Home", path: "/", icon: House },
@@ -79,7 +80,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <button onClick={onLogout} aria-label="Logout" className="flex h-9 w-9 items-center justify-center rounded-lg glass text-muted-foreground"><LogOut style={{ width: 18, height: 18 }} /></button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-10">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pt-10"><SeasonalGreeting /><MarketTicker />{children}</main>
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/90 backdrop-blur lg:hidden">
