@@ -231,13 +231,28 @@ export const generateLivePrediction = createServerFn({ method: "POST" })
     if (!Object.keys(quotes).length) throw new Error("Live market data unavailable — try again shortly.");
 
     const { streamResponse } = await import("@lovable.dev/ai-gateway");
-    const prompt = `High-impact event: ${ev.title} (${ev.currency}) at ${ev.event_time}. Forecast: ${ev.forecast || "n/a"}. Previous: ${ev.previous || "n/a"}.
-Live prices right now: ${Object.entries(quotes).map(([k, v]) => `${k} ${v}`).join(", ")}.
-For each of ${PREDICTION_PAIRS.filter((p) => quotes[p] != null).join(", ")} give a pre-news bias, confidence 0-100, entry zone, stop loss and three take profits as price levels near the live price, and short macro, sentiment, technical and risk analysis (2-3 sentences each). Be realistic: these are probabilistic forecasts, not guarantees.`;
+    const prompt = `You are preparing a two-part forecast for a high-impact economic release.
+EVENT DATA
+Event: ${ev.title} (${ev.currency})
+Scheduled: ${ev.event_time}
+Consensus forecast: ${ev.forecast || "not provided"}
+Previous release: ${ev.previous || "not provided"}
+Actual release (if already published): ${ev.actual || "not released yet"}
+LIVE QUOTES
+${Object.entries(quotes).map(([k, v]) => `${k}: ${v}`).join("\\n")}
+
+For EACH available instrument (${PREDICTION_PAIRS.filter((p) => quotes[p] != null).join(", ")}), produce a disciplined pre-release market scenario using only the supplied event data and live quotes.
+1) MACRO OUTCOME FORECAST (put this clearly in macro_analysis): state whether the upcoming figure is more likely to be ABOVE, BELOW, or IN LINE with consensus, or NOT ENOUGH DATA when the event is a statement/rate decision without a meaningful numeric consensus. Explain the evidence and uncertainty. Never invent a forecast, actual figure, or economic fact. If actual is already published, compare actual with consensus and previous and label the surprise as positive, negative, or in line for the currency, explaining that market interpretation can differ.
+2) MARKET REACTION FORECAST (put this clearly in market_sentiment): explain the likely initial currency reaction to a positive/negative/in-line surprise, then the likely implications for each instrument, including conditional BUY/SELL/WAIT scenarios. Distinguish the event currency from the instrument base/quote currency; for USD events explain possible USD strength/weakness effects on XAU/USD, EUR/USD, GBP/USD, USD/JPY and DXY. For non-USD events, do not pretend the event directly determines unrelated instruments; mark weaker links and use WAIT where appropriate.
+3) Give a pre-news bias (Buy/Sell/Neutral), confidence 0-100, entry zone, stop loss and three take-profit price levels near the live quote. Levels must be directionally consistent with the bias, realistic for the instrument's price scale, and never fabricated as guaranteed fills. If evidence is mixed, use Neutral and lower confidence.
+4) In technical_analysis, describe only what can be responsibly inferred from the available quote; do not claim unavailable indicators, chart patterns, support/resistance or live order flow.
+5) In risk_analysis, explain volatility, whipsaw, spread/slippage and the need to wait for the release and confirmation when appropriate.
+
+Be conservative and transparent. A high confidence score must be earned by clear evidence; do not inflate confidence. These are scenarios, not guaranteed outcomes or financial advice.`;
     let text = "";
     const stream = await streamResponse({
       model: "openai/gpt-6.1-sol",
-      instructions: "You are a professional FX macro analyst. Return only data matching the schema.",
+      instructions: "You are a cautious professional FX macro and event-risk analyst. Never invent data. Return only data matching the schema, and put the explicit above/below/in-line economic outcome call in macro_analysis and the conditional instrument reaction in market_sentiment.",
       input: prompt,
       text: { format: { type: "json_schema", name: "predictions", schema, strict: true } },
     });
