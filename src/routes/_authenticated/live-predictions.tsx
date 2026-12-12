@@ -38,6 +38,14 @@ function parseReleaseValue(value: string | null): number | null {
   return number * (suffix === "K" ? 1_000 : suffix === "M" ? 1_000_000 : suffix === "B" ? 1_000_000_000 : 1);
 }
 
+function formatNigeriaDateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-NG", {
+    timeZone: "Africa/Lagos",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
 function releaseOutcome(event: NewsEvent): string {
   const actual = parseReleaseValue(event.actual);
   if (actual === null) return "Awaiting actual release";
@@ -171,7 +179,7 @@ function LivePredictionsPage() {
                     <div>
                       <div className="flex flex-wrap gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{event.currency}</span><span className="rounded-md bg-red-500/10 px-2 py-1 text-xs font-bold text-red-400">{event.impact.toUpperCase()} IMPACT</span></div>
                       <h3 className="mt-2 text-lg font-bold">{event.title}</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">{new Date(event.event_time).toLocaleString()} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"} · Actual {event.actual || "Pending"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{formatNigeriaDateTime(event.event_time)} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"} · Actual {event.actual || "Pending"}</p>
                       <p className="mt-2 inline-flex rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-foreground">Release outcome: {releaseOutcome(event)}</p>
                     </div>
                     <button type="button" onClick={() => void generate(event)} disabled={!canGenerate || busy === event.id} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
@@ -198,7 +206,7 @@ function LivePredictionsPage() {
                             <div><p className="font-semibold">Technical analysis</p><p className="mt-1 text-muted-foreground">{prediction.technical_analysis}</p></div>
                             <div><p className="font-semibold">Risk analysis</p><p className="mt-1 text-muted-foreground">{prediction.risk_analysis}</p></div>
                           </div>
-                          <p className="mt-3 text-[11px] text-muted-foreground">Generated {new Date(prediction.created_at).toLocaleString()}</p>
+                          <p className="mt-3 text-[11px] text-muted-foreground">Generated {formatNigeriaDateTime(prediction.created_at)}</p>
                         </div>
                       ))}
                     </div>
