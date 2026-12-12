@@ -128,6 +128,7 @@ function parseForexFactoryMonth(html: string, year: number, monthIndex: number):
     const titleMarkup = row.match(/<span[^>]*class=["'][^"']*calendar__event-title[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? "";
     const title = decodeCalendarText(titleMarkup);
     const country = readCell(row, "currency");
+    if (country.trim().toUpperCase() !== "USD") continue;
     const eventDate = new Date(date);
     if (!title || !country || eventDate.getFullYear() !== year || eventDate.getMonth() !== monthIndex) continue;
     output.push({ title, country, date: eventDate.toISOString(), impact: "High",
