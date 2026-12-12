@@ -59,13 +59,11 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   const rawHasClock = !!rawIso && (Number(rawIso[4]) !== 0 || Number(rawIso[5]) !== 0 || Number(rawIso[6] ?? 0) !== 0);
   const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
 
-  // Prefer Forex Factory's machine timestamp whenever it contains a real time.
-  // Its timestamp is expressed in the timezone declared on the calendar page.
+  // Forex Factory's page-level timezone is the authority for its displayed
+  // calendar clock. The machine timestamp can carry the fetcher's/browser
+  // offset, which must not override the timezone printed in the calendar header.
+  // Interpret the timestamp's wall-clock fields in that declared timezone.
   if (rawIso && rawHasClock) {
-    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
-      const timestamp = new Date(raw);
-      return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
-    }
     return localCalendarTimeToIsoInZone(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]),
       Number(rawIso[4]), Number(rawIso[5]), calendarTimeZone);
   }
@@ -139,7 +137,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     for (const month of months) {
       const year = month.getFullYear();
       const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = "ff_calendar_v5_" + year + "-" + monthNumber;
+      const monthKey = "ff_calendar_v6_" + year + "-" + monthNumber;
       const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
         .select("synced_at").eq("key", monthKey).maybeSingle();
       if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
