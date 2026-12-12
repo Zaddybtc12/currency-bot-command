@@ -43,7 +43,7 @@ function formatNigeriaDateTime(value: string): string {
     timeZone: "Africa/Lagos",
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(new Date(value)) + " WAT";
 }
 
 function releaseOutcome(event: NewsEvent): string {
@@ -151,7 +151,7 @@ function LivePredictionsPage() {
         <div>
           <p className="inline-flex items-center gap-2 text-sm font-medium text-primary"><Brain className="h-4 w-4" />Forex AI intelligence</p>
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Live AI News Prediction</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Gold, major forex pairs and DXY scenarios around high-impact US economic releases only.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Gold, major forex pairs and DXY scenarios around high-impact US economic releases only. All release times are shown in Nigeria time (WAT).</p>
         </div>
         <button type="button" onClick={() => void refreshCalendar()} disabled={syncing || loading} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />{syncing ? "Syncing…" : "Sync news calendar"}</button>
       </header>
@@ -216,6 +216,7 @@ function LivePredictionsPage() {
             })}
           </div>
         }
+        <p className="text-xs text-muted-foreground">Calendar data: <a className="underline underline-offset-2 hover:text-foreground" href="https://showmytrades.com/tools/economic-calendar" target="_blank" rel="noreferrer">ShowMyTrades Economic Calendar</a>.</p>
       </section>
     </section>
   );
