@@ -123,12 +123,12 @@ function parseForexFactoryMonth(html: string, year: number, monthIndex: number):
   return output;
 }
 
-/** Syncs the free ShowMyTrades economic calendar. Its timestamps are UTC; the UI converts them to Nigeria time. */
+/** Syncs the free ShowMyTrades economic calendar. Unix timestamps are authoritative UTC; the UI converts them to Nigeria time. */
 export const syncNewsEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const syncKey = "showmytrades_calendar_v1";
+    const syncKey = "showmytrades_calendar_v2";
     const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
       .select("synced_at").eq("key", syncKey).maybeSingle();
     if (stateReadError) throw new Error("Could not check calendar sync: " + stateReadError.message);
@@ -152,7 +152,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     }
 
     const events = (payload as { events: Array<{
-      id?: unknown; time?: unknown; title?: unknown; currency?: unknown; impact?: unknown;
+      id?: unknown; ts?: unknown; time?: unknown; title?: unknown; currency?: unknown; impact?: unknown;
       forecast?: unknown; previous?: unknown; actual?: unknown;
     }> }).events;
     const uniqueRows = new Map<string, {
@@ -161,23 +161,39 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     }>();
 
     for (const event of events) {
-      const externalKey = typeof event.id === "string" ? event.id.trim() : "";
       const title = typeof event.title === "string" ? event.title.trim() : "";
       const currency = typeof event.currency === "string" ? event.currency.trim().toUpperCase() : "";
       const impact = typeof event.impact === "string" ? event.impact.trim().toLowerCase() : "";
-      const eventTime = typeof event.time === "string" ? new Date(event.time) : new Date(NaN);
-      if (!externalKey || !title || currency !== "USD" || impact !== "high" ||
+      // The documented Unix timestamp is the authoritative instant in UTC.
+      // Do not parse display/local time or rely on the server's timezone.
+      const unixSeconds = typeof event.ts === "number" ? event.ts : Number.NaN;
+      const eventTime = new Date(unixSeconds * 1000);
+      if (!title || currency !== "USD" || impact !== "high" ||
+          !Number.isFinite(unixSeconds) || unixSeconds <= 0 ||
           !Number.isFinite(eventTime.getTime())) continue;
 
+      const eventRecord: FFEvent = {
+        title,
+        country: currency,
+        date: eventTime.toISOString(),
+        impact: "High",
+        forecast: event.forecast == null ? "" : String(event.forecast),
+        previous: event.previous == null ? "" : String(event.previous),
+        actual: event.actual == null ? "" : String(event.actual),
+      };
+      // Keep the established title/currency/Nigeria-day key so the new
+      // provider updates existing calendar rows instead of leaving stale
+      // Forex Factory/FMP duplicates with old times visible.
+      const externalKey = stableEventKey(eventRecord);
       uniqueRows.set(externalKey, {
         external_key: externalKey,
         title,
         currency,
         impact: "high",
-        event_time: eventTime.toISOString(),
-        forecast: event.forecast == null ? "" : String(event.forecast),
-        previous: event.previous == null ? "" : String(event.previous),
-        actual: event.actual == null ? "" : String(event.actual),
+        event_time: eventRecord.date,
+        forecast: eventRecord.forecast,
+        previous: eventRecord.previous,
+        actual: eventRecord.actual ?? "",
       });
     }
 
