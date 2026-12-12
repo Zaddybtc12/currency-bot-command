@@ -45,6 +45,23 @@ function LivePredictionsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const visibleEvents = useMemo(() => {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const unique = new Map<string, NewsEvent>();
+    for (const event of [...events].sort((a, b) => new Date(a.event_time).getTime() - new Date(b.event_time).getTime())) {
+      if (event.currency.toUpperCase() !== "USD" || new Date(event.event_time).getTime() < cutoff) continue;
+      const day = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date(event.event_time));
+      const key = event.title.trim().toLowerCase() + "|" + event.currency.toUpperCase() + "|" + day;
+      const existing = unique.get(key);
+      const hasActual = !!event.actual?.trim() && !/^(pending|—|-|n\/a)$/i.test(event.actual.trim());
+      const existingHasActual = !!existing?.actual?.trim() && !/^(pending|—|-|n\/a)$/i.test(existing.actual.trim());
+      if (!existing || (hasActual && !existingHasActual)) unique.set(key, event);
+    }
+    return [...unique.values()];
+  }, [events]);
+
   const byEvent = useMemo(() => {
     const map = new Map<string, Prediction[]>();
     for (const prediction of predictions) {
@@ -62,7 +79,7 @@ function LivePredictionsPage() {
     try {
       const result = await syncNewsEvents();
       if (result.error) setError(result.error);
-      else setNotice(result.synced ? `Calendar updated. ${result.count ?? 0} high-impact USD events synced.` : "Calendar is already up to date.");
+      else setNotice(result.synced ? `Calendar updated. ${result.count ?? 0} high-impact events synced.` : "Calendar is already up to date.");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not refresh the economic calendar.");
@@ -97,7 +114,7 @@ function LivePredictionsPage() {
         <div>
           <p className="inline-flex items-center gap-2 text-sm font-medium text-primary"><Brain className="h-4 w-4" />Forex AI intelligence</p>
           <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Live AI News Prediction</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Market scenarios for gold, major forex pairs and the US dollar index around high-impact US economic releases.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Gold, major forex pairs and DXY scenarios around high-impact US economic releases only.</p>
         </div>
         <button type="button" onClick={() => void refreshCalendar()} disabled={syncing || loading} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />{syncing ? "Syncing…" : "Sync news calendar"}</button>
       </header>
@@ -113,9 +130,9 @@ function LivePredictionsPage() {
       <section className="space-y-4">
         <div className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /><h2 className="text-xl font-bold">Economic events and forecasts</h2></div>
         {loading ? <div className="rounded-2xl glass p-8 text-center text-sm text-muted-foreground">Loading live predictions…</div> :
-          events.length === 0 ? <div className="rounded-2xl glass p-8 text-center"><p className="font-semibold">No calendar events loaded</p><p className="mt-1 text-sm text-muted-foreground">Use Sync news calendar to retrieve the latest high-impact USD events.</p></div> :
+          visibleEvents.length === 0 ? <div className="rounded-2xl glass p-8 text-center"><p className="font-semibold">No calendar events loaded</p><p className="mt-1 text-sm text-muted-foreground">No upcoming US high-impact events are available. Use Sync news calendar to check for updates.</p></div> :
           <div className="space-y-4">
-            {events.map((event) => {
+            {visibleEvents.map((event) => {
               const eventPredictions = byEvent.get(event.id) ?? [];
               const mins = (new Date(event.event_time).getTime() - Date.now()) / 60_000;
               const canGenerate = isAdmin || (mins <= 60 && mins >= -30);
@@ -126,6 +143,7 @@ function LivePredictionsPage() {
                       <div className="flex flex-wrap gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{event.currency}</span><span className="rounded-md bg-red-500/10 px-2 py-1 text-xs font-bold text-red-400">{event.impact.toUpperCase()} IMPACT</span></div>
                       <h3 className="mt-2 text-lg font-bold">{event.title}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">{new Date(event.event_time).toLocaleString()} · Forecast {event.forecast || "—"} · Previous {event.previous || "—"} · Actual {event.actual || "Pending"}</p>
+                      <p className="mt-2 inline-flex rounded-md bg-secondary px-2 py-1 text-xs font-semibold text-foreground">Release outcome: {releaseOutcome(event)}</p>
                     </div>
                     <button type="button" onClick={() => void generate(event)} disabled={!canGenerate || busy === event.id} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
                       <Sparkles className="h-4 w-4" />{busy === event.id ? "Generating…" : eventPredictions.length ? (isAdmin ? "Refresh AI forecast" : "Forecast available") : isAdmin ? "Generate AI forecast" : "Generate AI forecast"}
