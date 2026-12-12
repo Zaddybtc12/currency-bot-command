@@ -19,6 +19,13 @@ export const Route = createFileRoute("/_authenticated/live-predictions")({
   component: LivePredictionsPage,
 });
 
+function calendarEventKey(event: NewsEvent): string {
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(event.event_time));
+  return event.title.trim().toLowerCase() + "|" + event.currency.toUpperCase() + "|" + day;
+}
+
 function LivePredictionsPage() {
   const { isAdmin } = useAuth();
   const [events, setEvents] = useState<NewsEvent[]>([]);
@@ -50,10 +57,7 @@ function LivePredictionsPage() {
     const unique = new Map<string, NewsEvent>();
     for (const event of [...events].sort((a, b) => new Date(a.event_time).getTime() - new Date(b.event_time).getTime())) {
       if (event.currency.toUpperCase() !== "USD" || new Date(event.event_time).getTime() < cutoff) continue;
-      const day = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
-      }).format(new Date(event.event_time));
-      const key = event.title.trim().toLowerCase() + "|" + event.currency.toUpperCase() + "|" + day;
+      const key = calendarEventKey(event);
       const existing = unique.get(key);
       const hasActual = !!event.actual?.trim() && !/^(pending|—|-|n\/a)$/i.test(event.actual.trim());
       const existingHasActual = !!existing?.actual?.trim() && !/^(pending|—|-|n\/a)$/i.test(existing.actual.trim());
@@ -63,14 +67,18 @@ function LivePredictionsPage() {
   }, [events]);
 
   const byEvent = useMemo(() => {
+    const eventById = new Map(events.map((event) => [event.id, event]));
     const map = new Map<string, Prediction[]>();
     for (const prediction of predictions) {
-      const list = map.get(prediction.news_event_id) ?? [];
-      list.push(prediction);
-      map.set(prediction.news_event_id, list);
+      const sourceEvent = eventById.get(prediction.news_event_id);
+      if (!sourceEvent) continue;
+      const key = calendarEventKey(sourceEvent);
+      const list = map.get(key) ?? [];
+      if (!list.some((item) => item.pair === prediction.pair)) list.push(prediction);
+      map.set(key, list);
     }
     return map;
-  }, [predictions]);
+  }, [events, predictions]);
 
   async function refreshCalendar() {
     setSyncing(true);
@@ -133,7 +141,7 @@ function LivePredictionsPage() {
           visibleEvents.length === 0 ? <div className="rounded-2xl glass p-8 text-center"><p className="font-semibold">No calendar events loaded</p><p className="mt-1 text-sm text-muted-foreground">No upcoming US high-impact events are available. Use Sync news calendar to check for updates.</p></div> :
           <div className="space-y-4">
             {visibleEvents.map((event) => {
-              const eventPredictions = byEvent.get(event.id) ?? [];
+              const eventPredictions = byEvent.get(calendarEventKey(event)) ?? [];
               const mins = (new Date(event.event_time).getTime() - Date.now()) / 60_000;
               const canGenerate = isAdmin || (mins <= 60 && mins >= -30);
               return (
