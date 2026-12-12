@@ -59,6 +59,10 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   const rawHasClock = !!rawIso && (Number(rawIso[4]) !== 0 || Number(rawIso[5]) !== 0 || Number(rawIso[6] ?? 0) !== 0);
   const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
 
+  // Forex Factory may provide midnight UTC as a date-only placeholder. If it
+  // has no visible release clock, do not save it as a real 1:00 AM Nigeria event.
+  if (rawIso && !rawHasClock && !visibleClock) return null;
+
   // A midnight machine timestamp is often only a date placeholder. If the row
   // has a real clock, use that clock in the timezone declared by the FF page.
   if (visibleClock && (!raw || (rawIso && !rawHasClock))) {
