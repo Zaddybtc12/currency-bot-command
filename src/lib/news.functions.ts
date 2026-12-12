@@ -59,36 +59,20 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   const rawHasClock = !!rawIso && (Number(rawIso[4]) !== 0 || Number(rawIso[5]) !== 0 || Number(rawIso[6] ?? 0) !== 0);
   const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
 
-  // Forex Factory may provide midnight UTC as a date-only placeholder. If it
-  // has no visible release clock, do not save it as a real 1:00 AM Nigeria event.
-  if (rawIso && !rawHasClock && !visibleClock) return null;
-
-  // Preserve the clock Forex Factory visibly displays. The app presents its
-  // calendar in Nigeria time, so interpreting this wall-clock value as New York
-  // (or converting an already-local value again) shifts releases by an hour.
-  if (visibleClock) {
-    const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
-    const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
-    if (!Number.isFinite(parsedDate.getTime())) return null;
-    let hour = Number(visibleClock[1]) % 12;
-    if (visibleClock[3].toLowerCase() === "pm") hour += 12;
-    return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
-      hour, Number(visibleClock[2] ?? 0), "Africa/Lagos");
-  }
-
-  // A non-placeholder timestamp with an explicit offset is the most reliable source.
-  if (raw && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
-    const timestamp = new Date(raw);
-    return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
-  }
-
-  // Offset-free source timestamps are interpreted in the timezone declared by FF.
-  if (rawIso) {
+  // Prefer Forex Factory's machine timestamp whenever it contains a real time.
+  // Its timestamp is expressed in the timezone declared on the calendar page.
+  if (rawIso && rawHasClock) {
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const timestamp = new Date(raw);
+      return Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : null;
+    }
     return localCalendarTimeToIsoInZone(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]),
       Number(rawIso[4]), Number(rawIso[5]), calendarTimeZone);
   }
 
-  // No valid source timestamp: use the displayed clock if one is available.
+  // Some Forex Factory rows use midnight as a date-only placeholder. In that
+  // case, use the visible clock in the timezone Forex Factory says it is using,
+  // then let the page display the resulting instant in Nigeria (Africa/Lagos).
   if (visibleClock) {
     const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
     const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
@@ -98,9 +82,10 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
     return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
       hour, Number(visibleClock[2] ?? 0), calendarTimeZone);
   }
+
+  // Never turn an unparsed date-only midnight placeholder into 1:00 AM Nigeria.
   return null;
 }
-
 function nigeriaCalendarDay(iso: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
