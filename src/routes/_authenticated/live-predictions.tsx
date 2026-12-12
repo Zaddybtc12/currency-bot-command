@@ -26,6 +26,27 @@ function calendarEventKey(event: NewsEvent): string {
   return event.title.trim().toLowerCase() + "|" + event.currency.toUpperCase() + "|" + day;
 }
 
+function parseReleaseValue(value: string | null): number | null {
+  if (!value?.trim() || /^(pending|—|-|n\/a)$/i.test(value.trim())) return null;
+  const normalized = value.replace(/,/g, "").replace(/%/g, "").trim();
+  const match = normalized.match(/[-+]?\d*\.?\d+\s*[KMB]?/i);
+  if (!match) return null;
+  const token = match[0].replace(/\s/g, "");
+  const number = Number.parseFloat(token);
+  if (!Number.isFinite(number)) return null;
+  const suffix = token.slice(-1).toUpperCase();
+  return number * (suffix === "K" ? 1_000 : suffix === "M" ? 1_000_000 : suffix === "B" ? 1_000_000_000 : 1);
+}
+
+function releaseOutcome(event: NewsEvent): string {
+  const actual = parseReleaseValue(event.actual);
+  if (actual === null) return "Awaiting actual release";
+  const forecast = parseReleaseValue(event.forecast);
+  if (forecast === null) return "Actual released · no forecast to compare";
+  if (Math.abs(actual - forecast) < 0.0000001) return "In line with forecast";
+  return actual > forecast ? "Above forecast" : "Below forecast";
+}
+
 function LivePredictionsPage() {
   const { isAdmin } = useAuth();
   const [events, setEvents] = useState<NewsEvent[]>([]);
