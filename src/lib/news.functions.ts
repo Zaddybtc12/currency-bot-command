@@ -123,57 +123,115 @@ function parseForexFactoryMonth(html: string, year: number, monthIndex: number):
   return output;
 }
 
-/** Syncs Forex Factory's official monthly calendar pages, preserving released and upcoming high-impact events. */
+/** Syncs FMP's economic calendar. FMP timestamps are UTC; the UI converts them to Nigeria time. */
 export const syncNewsEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
+    const apiKey = process.env["FMP_API_KEY"]?.trim();
+    if (!apiKey) {
+      throw new Error("Economic calendar is not configured: add the FMP_API_KEY server secret.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const now = new Date();
-    const months = [0, 1].map((offset) => new Date(now.getFullYear(), now.getMonth() + offset, 1));
+    const months = [0, 1].map((offset) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)));
     let total = 0;
     const errors: string[] = [];
+
     for (const month of months) {
-      const year = month.getFullYear();
-      const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = "ff_calendar_v7_" + year + "-" + monthNumber;
+      const year = month.getUTCFullYear();
+      const monthNumber = String(month.getUTCMonth() + 1).padStart(2, "0");
+      const monthKey = "fmp_calendar_v1_" + year + "-" + monthNumber;
       const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
         .select("synced_at").eq("key", monthKey).maybeSingle();
       if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
       if (state && Date.now() - new Date(state.synced_at).getTime() < 10 * 60_000) continue;
-      const monthSlug = month.toLocaleString("en-US", { month: "short" }).toLowerCase();
-      const calendarUrl = "https://www.forexfactory.com/calendar?month=" + monthSlug + "." + year;
+
+      const from = year + "-" + monthNumber + "-01";
+      const lastDay = new Date(Date.UTC(year, month.getUTCMonth() + 1, 0)).getUTCDate();
+      const to = year + "-" + monthNumber + "-" + String(lastDay).padStart(2, "0");
+      const url = new URL("https://financialmodelingprep.com/stable/economic-calendar");
+      url.searchParams.set("country", "US");
+      url.searchParams.set("from", from);
+      url.searchParams.set("to", to);
+      url.searchParams.set("apikey", apiKey);
+
       try {
-        const response = await fetch(calendarUrl, { headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; FinancialElevationAcademy/1.0)",
-          Accept: "text/html,application/xhtml+xml",
-        }, cache: "no-store" });
-        if (!response.ok) { errors.push(year + "-" + monthNumber + ": Forex Factory calendar returned HTTP " + response.status); continue; }
-        const html = await response.text();
-        if (!html.includes("calendar__row")) {
-          errors.push(year + "-" + monthNumber + ": Forex Factory returned no readable calendar rows (the page may be temporarily restricted)");
+        const response = await fetch(url, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          const detail = response.status === 401 || response.status === 403
+            ? "FMP rejected the API key or this plan does not include Economic Calendar access (HTTP " + response.status + ")"
+            : "FMP returned HTTP " + response.status;
+          errors.push(year + "-" + monthNumber + ": " + detail);
           continue;
         }
-        const events = parseForexFactoryMonth(html, year, month.getMonth());
-        // Forex Factory can repeat the same event row in its HTML (for example, grouped
-        // currency/date rows). Postgres rejects one upsert batch when the same conflict
-        // key appears more than once, so collapse duplicates before sending the batch.
+        const payload: unknown = await response.json();
+        if (!Array.isArray(payload)) {
+          errors.push(year + "-" + monthNumber + ": FMP returned an unexpected response.");
+          continue;
+        }
+
         const uniqueRows = new Map<string, {
           external_key: string; title: string; currency: string; impact: string;
           event_time: string; forecast: string; previous: string; actual: string;
         }>();
-        for (const event of events) {
-          const externalKey = stableEventKey(event);
+
+        for (const item of payload) {
+          if (!item || typeof item !== "object") continue;
+          const event = item as {
+            date?: unknown; event?: unknown; currency?: unknown; impact?: unknown;
+            estimate?: unknown; previous?: unknown; actual?: unknown;
+          };
+          const title = typeof event.event === "string" ? event.event.trim() : "";
+          const currency = typeof event.currency === "string" ? event.currency.trim().toUpperCase() : "";
+          const impact = typeof event.impact === "string" ? event.impact.trim().toLowerCase() : "";
+          const rawDate = typeof event.date === "string" ? event.date.trim() : "";
+
+          // FMP documents these event timestamps as UTC. Its sample format is
+          // "YYYY-MM-DD HH:mm:ss", so explicitly append Z instead of allowing
+          // the server's local timezone to interpret the value.
+          const normalizedDate = rawDate.includes("T") ? rawDate : rawDate.replace(" ", "T");
+          const eventTime = new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalizedDate)
+            ? normalizedDate
+            : normalizedDate + "Z");
+          if (!title || currency !== "USD" || impact !== "high" || !rawDate ||
+              !Number.isFinite(eventTime.getTime()) ||
+              eventTime.getUTCFullYear() !== year || eventTime.getUTCMonth() !== month.getUTCMonth()) continue;
+
+          const eventRecord: FFEvent = {
+            title,
+            country: currency,
+            date: eventTime.toISOString(),
+            impact: "High",
+            forecast: event.estimate == null ? "" : String(event.estimate),
+            previous: event.previous == null ? "" : String(event.previous),
+            actual: event.actual == null ? "" : String(event.actual),
+          };
+          const externalKey = stableEventKey(eventRecord);
           uniqueRows.set(externalKey, {
-            external_key: externalKey, title: event.title, currency: event.country,
-            impact: "high", event_time: event.date, forecast: event.forecast,
-            previous: event.previous, actual: event.actual ?? "",
+            external_key: externalKey,
+            title,
+            currency,
+            impact: "high",
+            event_time: eventRecord.date,
+            forecast: eventRecord.forecast,
+            previous: eventRecord.previous,
+            actual: eventRecord.actual ?? "",
           });
         }
+
         const rows = [...uniqueRows.values()];
         if (rows.length) {
-          const { error: upsertError } = await supabaseAdmin.from("news_events").upsert(rows, { onConflict: "external_key" });
-          if (upsertError) { errors.push(year + "-" + monthNumber + ": could not save events: " + upsertError.message); continue; }
+          const { error: upsertError } = await supabaseAdmin.from("news_events")
+            .upsert(rows, { onConflict: "external_key" });
+          if (upsertError) {
+            errors.push(year + "-" + monthNumber + ": could not save events: " + upsertError.message);
+            continue;
+          }
         }
+
         const { error: stateError } = await supabaseAdmin.from("sync_state")
           .upsert({ key: monthKey, synced_at: new Date().toISOString() });
         if (stateError) errors.push(year + "-" + monthNumber + ": could not record sync: " + stateError.message);
