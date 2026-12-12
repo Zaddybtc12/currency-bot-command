@@ -59,18 +59,9 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   const rawHasClock = !!rawIso && (Number(rawIso[4]) !== 0 || Number(rawIso[5]) !== 0 || Number(rawIso[6] ?? 0) !== 0);
   const visibleClock = fallbackTime.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
 
-  // Forex Factory's page-level timezone is the authority for its displayed
-  // calendar clock. The machine timestamp can carry the fetcher's/browser
-  // offset, which must not override the timezone printed in the calendar header.
-  // Interpret the timestamp's wall-clock fields in that declared timezone.
-  if (rawIso && rawHasClock) {
-    return localCalendarTimeToIsoInZone(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]),
-      Number(rawIso[4]), Number(rawIso[5]), calendarTimeZone);
-  }
-
-  // Some Forex Factory rows use midnight as a date-only placeholder. In that
-  // case, use the visible clock in the timezone Forex Factory says it is using,
-  // then let the page display the resulting instant in Nigeria (Africa/Lagos).
+  // The visible Forex Factory time cell is the source-of-truth clock.
+  // Hidden machine timestamps can reflect the fetcher's timezone or a UTC
+  // placeholder, so never let them override a readable time shown to traders.
   if (visibleClock) {
     const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
     const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
@@ -79,6 +70,13 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
     if (visibleClock[3].toLowerCase() === "pm") hour += 12;
     return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
       hour, Number(visibleClock[2] ?? 0), calendarTimeZone);
+  }
+
+  // Only fall back to machine timestamp fields when Forex Factory provides
+  // no readable visible clock at all. Interpret the fields in the page timezone.
+  if (rawIso && rawHasClock) {
+    return localCalendarTimeToIsoInZone(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]),
+      Number(rawIso[4]), Number(rawIso[5]), calendarTimeZone);
   }
 
   // Never turn an unparsed date-only midnight placeholder into 1:00 AM Nigeria.
@@ -137,7 +135,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     for (const month of months) {
       const year = month.getFullYear();
       const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = "ff_calendar_v6_" + year + "-" + monthNumber;
+      const monthKey = "ff_calendar_v7_" + year + "-" + monthNumber;
       const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
         .select("synced_at").eq("key", monthKey).maybeSingle();
       if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
