@@ -63,16 +63,17 @@ function parseCalendarDateTime(value: string, year: number, monthIndex: number, 
   // has no visible release clock, do not save it as a real 1:00 AM Nigeria event.
   if (rawIso && !rawHasClock && !visibleClock) return null;
 
-  // A midnight machine timestamp is often only a date placeholder. If the row
-  // has a real clock, use that clock in the timezone declared by the FF page.
-  if (visibleClock && (!raw || (rawIso && !rawHasClock))) {
+  // Preserve the clock Forex Factory visibly displays. The app presents its
+  // calendar in Nigeria time, so interpreting this wall-clock value as New York
+  // (or converting an already-local value again) shifts releases by an hour.
+  if (visibleClock) {
     const dateLabel = fallbackTime.replace(visibleClock[0], "").trim();
     const parsedDate = new Date(dateLabel + " " + year + " 00:00:00 UTC");
     if (!Number.isFinite(parsedDate.getTime())) return null;
     let hour = Number(visibleClock[1]) % 12;
     if (visibleClock[3].toLowerCase() === "pm") hour += 12;
     return localCalendarTimeToIsoInZone(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(),
-      hour, Number(visibleClock[2] ?? 0), calendarTimeZone);
+      hour, Number(visibleClock[2] ?? 0), "Africa/Lagos");
   }
 
   // A non-placeholder timestamp with an explicit offset is the most reliable source.
