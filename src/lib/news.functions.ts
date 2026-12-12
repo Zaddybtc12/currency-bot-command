@@ -139,7 +139,7 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
     for (const month of months) {
       const year = month.getFullYear();
       const monthNumber = String(month.getMonth() + 1).padStart(2, "0");
-      const monthKey = "ff_calendar_v4_" + year + "-" + monthNumber;
+      const monthKey = "ff_calendar_v5_" + year + "-" + monthNumber;
       const { data: state, error: stateReadError } = await supabaseAdmin.from("sync_state")
         .select("synced_at").eq("key", monthKey).maybeSingle();
       if (stateReadError) { errors.push(year + "-" + monthNumber + ": " + stateReadError.message); continue; }
