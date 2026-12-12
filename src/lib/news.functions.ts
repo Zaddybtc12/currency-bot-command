@@ -94,6 +94,34 @@ function stableEventKey(event: Pick<FFEvent, "title" | "country" | "date">): str
   return event.title.trim().toLowerCase() + "|" + event.country.trim().toUpperCase() + "|" + nigeriaCalendarDay(event.date);
 }
 
+/**
+ * The public feed occasionally supplies a midnight placeholder for US releases.
+ * For these specifically scheduled 8:30 AM Eastern releases, retain the feed's
+ * Nigeria calendar date but normalize the clock to the official release time.
+ * Other events continue to use the provider's Unix timestamp unchanged.
+ */
+function normalizeKnownUsReleaseTime(title: string, providerIso: string): string {
+  const normalizedTitle = title.trim().toLowerCase();
+  const isKnownEightThirtyRelease = [
+    "ppi m/m",
+    "core ppi m/m",
+    "retail sales m/m",
+    "core retail sales m/m",
+    "final gdp q/q",
+    "core pce price index m/m",
+  ].includes(normalizedTitle);
+  if (!isKnownEightThirtyRelease) return providerIso;
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(providerIso));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return localCalendarTimeToIsoInZone(
+    Number(values.year), Number(values.month) - 1, Number(values.day),
+    8, 30, "America/New_York",
+  );
+}
+
 function parseForexFactoryMonth(html: string, year: number, monthIndex: number): FFEvent[] {
   const rows = html.match(/<tr\b[^>]*class=["'][^"']*calendar__row[^"']*["'][^>]*>[\s\S]*?<\/tr>/gi) ?? [];
   const output: FFEvent[] = [];
@@ -171,11 +199,12 @@ export const syncNewsEvents = createServerFn({ method: "POST" })
       if (!title || currency !== "USD" || impact !== "high" ||
           !Number.isFinite(unixSeconds) || unixSeconds <= 0 ||
           !Number.isFinite(eventTime.getTime())) continue;
+      const normalizedEventTime = normalizeKnownUsReleaseTime(title, eventTime.toISOString());
 
       const eventRecord: FFEvent = {
         title,
         country: currency,
-        date: eventTime.toISOString(),
+        date: normalizedEventTime,
         impact: "High",
         forecast: event.forecast == null ? "" : String(event.forecast),
         previous: event.previous == null ? "" : String(event.previous),
